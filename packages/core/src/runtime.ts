@@ -217,7 +217,11 @@ function dotDuration(magnitude: number | null, animation: Required<AnimationSett
  * - `source` -- what leaves it. That is its production, whether it is fed by sub-producers or not;
  *   the net would be the conversion loss, which is not what the box is called.
  * - `sink` -- the net of what arrives. A house fed 6.4 kW from the roof and 0.9 kW from the grid while
- *   2.1 kW go off into the battery is consuming 5.2 kW, not 7.3 kW.
+ *   2.1 kW go off into the battery is consuming 5.2 kW, not 7.3 kW. What it passes on to **another
+ *   consumer** is not subtracted: the wallbox and the heat pump behind a house are part of what the
+ *   house consumes, and it never shows less than they take together. Subtracting them made the house
+ *   in the middle of an assistant's diagram the unmetered rest -- 0 W as soon as every consumer has a
+ *   meter, which reads as "nothing is used".
  * - `grid` and `storage` -- the net, counted as an outflow, because for these two the *sign* is the
  *   information: "Netz 900 W" means 900 W are being drawn, a negative battery is charging.
  * - `bus` -- what passes through, which for a junction is what arrives.
@@ -228,9 +232,15 @@ function dotDuration(magnitude: number | null, animation: Required<AnimationSett
  * @param id the node
  * @param kind decides which of the sums is the meaningful one
  * @param edges the already resolved connections
+ * @param kindOf the kind of the node at the other end of a connection
  * @returns the value, or null if nothing connected is known
  */
-function deriveNodeValue(id: string, kind: NodeKind, edges: EdgeRuntime[]): number | null {
+function deriveNodeValue(
+    id: string,
+    kind: NodeKind,
+    edges: EdgeRuntime[],
+    kindOf: (id: string) => NodeKind | undefined,
+): number | null {
     let known = false;
     /** Signed sum of everything arriving; negative means more leaves than arrives */
     let netIn = 0;
@@ -238,6 +248,8 @@ function deriveNodeValue(id: string, kind: NodeKind, edges: EdgeRuntime[]): numb
     let grossIn = 0;
     /** Only the parts that really leave */
     let grossOut = 0;
+    /** What a consumer passes on to the consumers behind it; null while it passes nothing on */
+    let passedOn: number | null = null;
 
     for (const edge of edges) {
         if (edge.value === null) {
@@ -245,14 +257,22 @@ function deriveNodeValue(id: string, kind: NodeKind, edges: EdgeRuntime[]): numb
         }
         // `value` is oriented along from -> to, so it arrives at `to` and leaves `from`
         let inflow: number;
+        let other: string;
         if (edge.edge.to === id) {
             inflow = edge.value;
+            other = edge.edge.from;
         } else if (edge.edge.from === id) {
             inflow = -edge.value;
+            other = edge.edge.to;
         } else {
             continue;
         }
         known = true;
+        if (kind === 'sink' && inflow <= 0 && kindOf(other) === 'sink') {
+            // Passed on to a consumer behind this one: used here as well, so not taken off the net
+            passedOn = (passedOn ?? 0) - inflow;
+            continue;
+        }
         netIn += inflow;
         if (inflow > 0) {
             grossIn += inflow;
@@ -273,6 +293,10 @@ function deriveNodeValue(id: string, kind: NodeKind, edges: EdgeRuntime[]): numb
             return -netIn;
         case 'bus':
             return grossIn;
+        case 'sink':
+            // Never less than the consumers behind it take: where nothing that feeds the house is
+            // known -- a water meter left unbound, a state not read yet -- that sum is all there is
+            return passedOn === null ? netIn : Math.max(netIn, passedOn);
         default:
             return netIn;
     }
@@ -524,7 +548,7 @@ export function computeRuntime(
             value = own * unitScale(unit).factor;
         } else {
             // Derived values are sums of edges, which are all in their base unit already
-            value = deriveNodeValue(node.id, node.kind, edges);
+            value = deriveNodeValue(node.id, node.kind, edges, id => nodeById[id]?.node.kind);
             unit = node.unit || commonEdgeUnit(node.id, edges) || documentFormat?.unit;
         }
         const scale = unitScale(unit);

@@ -640,6 +640,10 @@ against `.async`. The vis-2 widget's sync set should stay around 100 kB.
   in both directions: a `source` shows what leaves it (the net would be its conversion loss), a `sink`
   the net of what arrives, `grid`/`storage` the net as an outflow so the sign carries the meaning, a
   `bus` what passes through. The rule is derived twice in the tests for exactly this reason.
+  What a `sink` passes on to **another sink** is not subtracted, and it never shows less than those
+  take together: the wallbox below the house is part of the house. Subtracting it made the house in
+  the middle of an assistant's diagram the unmetered rest, 0 W as soon as every consumer is metered.
+  Only a direct `sink` neighbour counts that way -- a `bus` behind a house is not followed.
 - **`icon: undefined` and `icon: ''` mean different things.** Undefined takes the icon of the node
   kind; an empty string means no icon, and the value then centres itself in the node. Collapsing the
   two would make it impossible to remove the icon a kind implies.

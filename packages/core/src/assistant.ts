@@ -235,7 +235,9 @@ function sinkIcon(text: string, medium: MediumId): string | undefined {
  * right, consumers along the bottom, a house in the middle that all of them meet in.
  *
  * The states are bound to the connections, not to the nodes: every node then shows what flows in or
- * out of it, and the house works out its own consumption -- the same principle as the templates.
+ * out of it, and the house works out its consumption -- the same principle as the templates. That
+ * includes the consumers drawn below it: they are part of the house, not subtracted from it, so a
+ * house whose every consumer has a meter shows their sum rather than the 0 W that is left over.
  *
  * @param choices the states and what they are
  * @param options the house's label, and the battery's state of charge if there is one

@@ -321,6 +321,8 @@ translated yet" where a copy of the English would claim otherwise. Contributions
 
 ### **WORK IN PROGRESS**
 * (@GermanBluefox) Added the short form of the web component manifests (tag, name, icon, size) to `common.webComponents`, so that hosts like Aura can list the components before the adapter is installed; the build writes it with `iob-web-components sync-io-package`
+* (@GermanBluefox) A house without a state of its own counts the consumers connected behind it as part of its consumption and shows at least their sum, instead of the 0 W left over once every consumer has a meter (e.g. the house in the middle of an assistant's diagram); the designer says under an empty source what the node shows instead
+* (@GermanBluefox) Updated the packages
 
 ### 0.2.1 (2026-11-09)
 * (@GermanBluefox) A line that leaves a node through its label no longer makes the label hard to read

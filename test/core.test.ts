@@ -536,6 +536,27 @@ describe('runtime', () => {
         assert.equal(runtime.nodeById.bus.value, 7000);
     });
 
+    it('counts the consumers behind a consumer as part of it, and never shows less than they take', () => {
+        const config = buildPreset('water-house', key => key);
+        const bind = (id: string, oid: string): void => {
+            config.edges.find(item => item.id === id)!.value = { oid };
+        };
+        bind('home-bath', 'bath');
+        bind('home-garden', 'garden');
+
+        // Only the two sub-meters: the house is what they take, not minus that
+        const subMeters = computeRuntime(config, createValueGetter({ bath: 8, garden: 4 }), theme);
+        assert.equal(subMeters.nodeById.home.value, 12);
+
+        // With the main meter, the house is what comes in -- the rest beyond bath and garden included
+        bind('meter-home', 'meter');
+        const withMain = computeRuntime(config, createValueGetter({ meter: 15, bath: 8, garden: 4 }), theme);
+        assert.equal(withMain.nodeById.home.value, 15);
+        // ... and where every litre is metered further on, still that and not the 0 that is left
+        const balanced = computeRuntime(config, createValueGetter({ meter: 12, bath: 8, garden: 4 }), theme);
+        assert.equal(balanced.nodeById.home.value, 12);
+    });
+
     it('lets a node with its own source override the derived one', () => {
         const config = buildPreset('pv-home', key => key);
         config.edges[0].value = { oid: 'pv' };
@@ -2950,13 +2971,48 @@ describe('assistant', () => {
         assert.deepEqual(edge('pv', 'home')?.value, { oid: 'pv.a' });
         assert.equal(edge('grid', 'home')?.mode, 'signed');
         assert.equal(edge('home', 'load')?.mode, 'positive');
-        // The house works out its own consumption from the lines
+        // The house works out its consumption from the lines -- the wallbox below it included
         const runtime = computeRuntime(
             config,
             createValueGetter({ 'pv.a': 2000, 'pv.b': 1000, 'meter.p': 500, 'bat.p': 0, 'evcc.p': 1200 }),
             LIGHT_THEME,
         );
-        assert.equal(runtime.nodeById.home.value, 2300);
+        assert.equal(runtime.nodeById.home.value, 3500);
+    });
+
+    it('shows the sum of the consumers on a house that has no state of its own, not the 0 W left over', () => {
+        const config = buildFromDevices(
+            [
+                { oid: 'pv.p', kind: 'source', label: 'PV' },
+                { oid: 'meter.p', kind: 'grid', label: 'Netz' },
+                { oid: 'bat.p', kind: 'storage', label: 'Akku' },
+                { oid: 'evcc.p', kind: 'sink', label: 'Wallbox' },
+                { oid: 'wp.p', kind: 'sink', label: 'Wärmepumpe' },
+                { oid: 'rest.p', kind: 'sink', label: 'Haushalt' },
+            ],
+            { home: 'Haus' },
+        );
+        // Every consumer is metered, so nothing is left over -- the house is still what they take together
+        const balanced = computeRuntime(
+            config,
+            createValueGetter({
+                'pv.p': 5000,
+                'meter.p': -1000,
+                'bat.p': -500,
+                'evcc.p': 2000,
+                'wp.p': 1100,
+                'rest.p': 400,
+            }),
+            LIGHT_THEME,
+        );
+        assert.equal(balanced.nodeById.home.value, 3500);
+        // A meter missing from the supply side leaves the consumers as the only thing known
+        const supplyUnknown = computeRuntime(
+            config,
+            createValueGetter({ 'evcc.p': 2000, 'wp.p': 1100, 'rest.p': 400 }),
+            LIGHT_THEME,
+        );
+        assert.equal(supplyUnknown.nodeById.home.value, 3500);
     });
 
     it('puts the house consumption on the house instead of beside it', () => {

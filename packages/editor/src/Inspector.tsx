@@ -60,6 +60,7 @@ import { IS_MAC } from './selection';
 import { useIsRecorded } from './useHistory';
 import {
     ColorScaleSection,
+    DerivedHint,
     DisplaySelect,
     RulesSection,
     SwitchTextFields,
@@ -414,6 +415,10 @@ function NodePanel(props: InspectorProps & { node: FlowNode }): React.JSX.Elemen
                             onChange={value => patch({ value })}
                             context={context}
                             clearable
+                        />
+                        <DerivedHint
+                            node={node}
+                            context={context}
                         />
                         {node.display === 'none' ? null : (
                             <SwitchTextFields

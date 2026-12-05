@@ -6,7 +6,7 @@ import React from 'react';
 import { Box, Button, IconButton, Stack, TextField, Tooltip, Typography } from '@mui/material';
 import { Add, Clear, Image as ImageIcon } from '@mui/icons-material';
 
-import { switchText, withSwitchText, type FlowConfig, type FlowNode, type NodeRule } from '@flow/core';
+import { isSrcState, switchText, withSwitchText, type FlowConfig, type FlowNode, type NodeRule } from '@flow/core';
 
 import { CheckRow, ColorRow, NumberField, Row, Section, SelectRow, TextFieldRow } from './fields';
 import { IconPickerDialog, IconPreview } from './IconPicker';
@@ -84,6 +84,32 @@ export function DisplaySelect(props: {
                 </Typography>
             ) : null}
         </>
+    );
+}
+
+/** The kinds that work a value out of their connections, see `deriveNodeValue` in the core */
+const DERIVING = new Set<FlowNode['kind']>(['source', 'sink', 'grid', 'storage', 'bus']);
+
+/**
+ * What a node without a state of its own shows instead, under its empty source. Without it the house
+ * in the middle of a diagram is a number nobody can trace back -- and before consumers counted as
+ * part of the house, it was a 0 W that looked like a fault.
+ */
+export function DerivedHint(props: { node: FlowNode; context: EditorContext }): React.JSX.Element | null {
+    const { node, context } = props;
+    const own = node.value && (!isSrcState(node.value) || node.value.oid);
+    // A key figure replaces the value, so what the lines would give is not what the node shows
+    if (own || node.kpi || !DERIVING.has(node.kind)) {
+        return null;
+    }
+    return (
+        <Typography
+            variant="caption"
+            color="text.secondary"
+            sx={{ display: 'block', mt: -1, mb: 1.5 }}
+        >
+            {context.t(`insp_derived_${node.kind}`)}
+        </Typography>
     );
 }
 
