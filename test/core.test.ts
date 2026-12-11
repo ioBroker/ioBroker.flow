@@ -3511,8 +3511,10 @@ describe('heating plans', () => {
             ],
             edges: [],
         };
-        const runtime = computeRuntime(config, createValueGetter({ flow: 26.2, target: 31.3, room: 23 }), LIGHT_THEME);
-        const markup = renderToStaticMarkup(React.createElement(FlowView, { runtime, theme: LIGHT_THEME }));
+        // A fixed locale: the decimal separator would otherwise be that of the machine running the test
+        const theme = { ...LIGHT_THEME, locale: 'de' };
+        const runtime = computeRuntime(config, createValueGetter({ flow: 26.2, target: 31.3, room: 23 }), theme);
+        const markup = renderToStaticMarkup(React.createElement(FlowView, { runtime, theme }));
         const texts = [...markup.matchAll(/<text[^>]*y="([\d.]+)"[^>]*>([^<]*)<\/text>/g)].map(match => ({
             y: Number(match[1]),
             text: match[2],

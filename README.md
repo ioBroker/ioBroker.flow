@@ -331,6 +331,9 @@ translated yet" where a copy of the English would claim otherwise. Contributions
     Placeholder for the next version (at the beginning of the line):
     ### **WORK IN PROGRESS**
 -->
+### **WORK IN PROGRESS**
+* (@GermanBluefox) The changes of 0.3.0, which never reached npm: a test failed on the build server because it depended on the language of the machine running it
+
 ### 0.3.0 (2026-12-11)
 * (@GermanBluefox) Heating plans: a connection of a heat diagram is a pair of pipes, supply and return, with their own colours and dots running both ways; hot water tanks and buffers are drawn in temperature layers; values and extra values can stand beside an element; captions can be a legend entry or a status tag and have several lines; new symbols (heat pump outdoor unit, hot water tank, coil, heat exchanger, ventilation with heat recovery, thermometer, column radiator, floor heating, three-way and mixing valve, circulation pump) and two new templates, a heating plan and a ventilation unit
 * (@GermanBluefox) A rule "= 0" also matches a switch that reports `false`, so a pump that is off turns grey
