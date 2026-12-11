@@ -5,7 +5,8 @@
  * gets undo/redo for free by keeping a stack of the documents these functions returned, and the live
  * preview re-renders because the object identity changed, without a single `forceUpdate`.
  */
-import { nodeLabelSize, nodeRect, nodeShape } from './defaults';
+import { nodeLabelSize, nodeRect, nodeShape, textBlockRect } from './defaults';
+import { mediumOf } from './media';
 import type { FlowConfig, FlowEdge, FlowNode, NodeKind, Point, Rect } from './types';
 
 /**
@@ -257,16 +258,24 @@ export function createEdge(config: FlowConfig, from: string, to: string): FlowEd
         toNode?.kind === 'grid' ||
         toNode?.kind === 'storage';
 
-    return {
+    const edge: FlowEdge = {
         id: uniqueId(`${from}-${to}`, allIds(config)),
         from,
         to,
         value: { oid: '' },
         mode: bidirectional ? 'signed' : 'positive',
     };
+    // A heating circuit is a supply and a return: drawn as one line it would read as a leak
+    if (mediumOf(config).pairs) {
+        edge.pair = true;
+    }
+    return edge;
 }
 
-/** The smallest box containing every node, or null for an empty document */
+/**
+ * The smallest box containing every node -- and the text a node writes beside its body -- or null
+ * for an empty document
+ */
 export function contentBounds(config: FlowConfig): Rect | null {
     if (!config.nodes.length) {
         return null;
@@ -277,11 +286,15 @@ export function contentBounds(config: FlowConfig): Rect | null {
     let maxY = -Infinity;
 
     for (const node of config.nodes) {
-        const rect = nodeRect(node);
-        minX = Math.min(minX, rect.x);
-        minY = Math.min(minY, rect.y);
-        maxX = Math.max(maxX, rect.x + rect.w);
-        maxY = Math.max(maxY, rect.y + rect.h);
+        for (const rect of [nodeRect(node), textBlockRect(node, config)]) {
+            if (!rect) {
+                continue;
+            }
+            minX = Math.min(minX, rect.x);
+            minY = Math.min(minY, rect.y);
+            maxX = Math.max(maxX, rect.x + rect.w);
+            maxY = Math.max(maxY, rect.y + rect.h);
+        }
     }
 
     return { x: minX, y: minY, w: maxX - minX, h: maxY - minY };

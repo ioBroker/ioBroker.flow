@@ -68,6 +68,39 @@ const sunRays = (): React.ReactElement[] =>
         );
     });
 
+/**
+ * The two seats of a three-way valve, left and right, and the third one from below -- the symbol of
+ * every hydraulic plan. Shared by the switching valve and the mixer, which differ only in what drives
+ * them.
+ */
+const threeWayBody = (): React.ReactElement[] => [
+    <path
+        key="l"
+        d="M3.5 9.5 L12 14 L3.5 18.5 Z"
+    />,
+    <path
+        key="r"
+        d="M20.5 9.5 L12 14 L20.5 18.5 Z"
+    />,
+    <path
+        key="b"
+        d="M8 22 L12 14 L16 22"
+    />,
+];
+
+/** Four fan blades round a hub at (cx, cy), each a narrow ellipse pointing away from it */
+const fanBlades = (cx: number, cy: number, reach: number): React.ReactElement[] =>
+    [20, 110, 200, 290].map(angle => (
+        <ellipse
+            key={angle}
+            cx={cx}
+            cy={cy - reach / 2}
+            rx={reach * 0.26}
+            ry={reach / 2}
+            transform={`rotate(${angle} ${cx} ${cy})`}
+        />
+    ));
+
 export const BUILTIN_ICONS: Record<string, IconDefinition> = {
     sun: {
         mode: 'stroke',
@@ -190,6 +223,36 @@ export const BUILTIN_ICONS: Record<string, IconDefinition> = {
                     r="8.5"
                 />
                 <path d="M13 6.5 L8.5 13 H11.5 L10.8 17.5 L15.5 11 H12.4 Z" />
+            </>
+        ),
+    },
+    /**
+     * The outdoor unit of an air-source heat pump: the big fan that takes the heat out of the air, and
+     * the grille beside it. What people mean when they say "the heat pump" and point at the garden.
+     */
+    outdoorunit: {
+        mode: 'stroke',
+        category: 'production',
+        label: 'icon_outdoorunit',
+        body: (
+            <>
+                <rect
+                    x="2"
+                    y="4"
+                    width="20"
+                    height="16"
+                    rx="2"
+                />
+                <circle
+                    cx="9"
+                    cy="12"
+                    r="5.6"
+                />
+                {fanBlades(9, 12, 4.6)}
+                <path d="M16.6 8.5 H19.6" />
+                <path d="M16.6 11 H19.6" />
+                <path d="M16.6 13.5 H19.6" />
+                <path d="M16.6 16 H19.6" />
             </>
         ),
     },
@@ -338,6 +401,38 @@ export const BUILTIN_ICONS: Record<string, IconDefinition> = {
             h: 15.2,
         },
     },
+    /**
+     * A hot water cylinder: the tall vessel, and the coil in its lower half through which the heating
+     * water warms it without mixing. The cold water comes in at the bottom, the hot leaves at the top.
+     */
+    dhwtank: {
+        mode: 'stroke',
+        category: 'storage',
+        label: 'icon_dhwtank',
+        body: (
+            <>
+                <rect
+                    x="6"
+                    y="2.5"
+                    width="12"
+                    height="19"
+                    rx="4"
+                />
+                <path d="M6 11.5 H13.4 a1.35 1.35 0 0 1 0 2.7 H10.6 a1.35 1.35 0 0 0 0 2.7 H13.4 a1.35 1.35 0 0 1 0 2.7 H6.6" />
+                <path d="M12 2.5 V0.8" />
+            </>
+        ),
+    },
+    /**
+     * Only the coil -- for a tank whose vessel is the body of the node itself: drawn tall and layered,
+     * the coil inside it is all that is left to say.
+     */
+    coil: {
+        mode: 'stroke',
+        category: 'storage',
+        label: 'icon_coil',
+        body: <path d="M3 4 H17 a2.5 2.5 0 0 1 0 5 H7 a2.5 2.5 0 0 0 0 5 H17 a2.5 2.5 0 0 1 0 5 H3" />,
+    },
     grid: {
         mode: 'stroke',
         category: 'grid',
@@ -404,6 +499,67 @@ export const BUILTIN_ICONS: Record<string, IconDefinition> = {
                 <path d="M12 3.5 V5.5" />
                 <path d="M5.2 8.7 L7 9.7" />
                 <path d="M18.8 8.7 L17 9.7" />
+            </>
+        ),
+    },
+    /**
+     * A heat exchanger as the plans draw it: a circle the medium crosses in a zigzag. Two circuits meet
+     * in it and exchange heat without exchanging water -- a fresh water station, a system separation.
+     */
+    exchanger: {
+        mode: 'stroke',
+        category: 'grid',
+        label: 'icon_exchanger',
+        body: (
+            <>
+                <circle
+                    cx="12"
+                    cy="12"
+                    r="8.5"
+                />
+                <path d="M3.5 12 H6.4 L8.8 8 L12 16 L15.2 8 L17.6 12 H20.5" />
+            </>
+        ),
+    },
+    /**
+     * A ventilation unit with heat recovery: the housing, and the cross-flow core in it where the air
+     * leaving the house warms the air coming in. Four ducts, one in each corner -- outdoor air, supply
+     * air, extract air and exhaust air.
+     */
+    hrv: {
+        mode: 'stroke',
+        category: 'grid',
+        label: 'icon_hrv',
+        body: (
+            <>
+                <rect
+                    x="2.5"
+                    y="4.5"
+                    width="19"
+                    height="15"
+                    rx="2"
+                />
+                <path d="M12 7 L17 12 L12 17 L7 12 Z" />
+                <path d="M9.5 9.5 L14.5 14.5" />
+                <path d="M14.5 9.5 L9.5 14.5" />
+                <path d="M2.5 7.5 H5" />
+                <path d="M19 7.5 H21.5" />
+                <path d="M2.5 16.5 H5" />
+                <path d="M19 16.5 H21.5" />
+            </>
+        ),
+    },
+    thermometer: {
+        mode: 'stroke',
+        category: 'grid',
+        label: 'icon_thermometer',
+        body: (
+            <>
+                <path d="M10 14.2 V5 a2 2 0 0 1 4 0 V14.2 a4 4 0 1 1 -4 0 Z" />
+                <path d="M12 9 V17.4" />
+                <path d="M16.5 6 H18.5" />
+                <path d="M16.5 9 H18.5" />
+                <path d="M16.5 12 H18.5" />
             </>
         ),
     },
@@ -512,6 +668,38 @@ export const BUILTIN_ICONS: Record<string, IconDefinition> = {
                 <path d="M8 5 V19" />
                 <path d="M12 5 V19" />
                 <path d="M16 5 V19" />
+            </>
+        ),
+    },
+    /** The radiator of a plan: columns side by side, each warm at the top and cool at the bottom */
+    columnradiator: {
+        mode: 'stroke',
+        category: 'consumption',
+        label: 'icon_columnradiator',
+        body: (
+            <>
+                {[3.2, 7.1, 11, 14.9, 18.8].map(x => (
+                    <rect
+                        key={x}
+                        x={x - 1.15}
+                        y="4"
+                        width="2.3"
+                        height="16"
+                        rx="1.15"
+                    />
+                ))}
+            </>
+        ),
+    },
+    /** Floor heating: the pipe laid in loops under the floor, and the floor */
+    floorheating: {
+        mode: 'stroke',
+        category: 'consumption',
+        label: 'icon_floorheating',
+        body: (
+            <>
+                <path d="M3.5 17 V8.5 a1.75 1.75 0 0 1 3.5 0 V15.5 a1.75 1.75 0 0 0 3.5 0 V8.5 a1.75 1.75 0 0 1 3.5 0 V15.5 a1.75 1.75 0 0 0 3.5 0 V8.5 a1.75 1.75 0 0 1 3.5 0 V17" />
+                <path d="M2 20.5 H22" />
             </>
         ),
     },
@@ -653,6 +841,67 @@ export const BUILTIN_ICONS: Record<string, IconDefinition> = {
                 <path d="M19.5 10.5 L12 15 L19.5 19.5 Z" />
                 <path d="M12 15 V8" />
                 <path d="M8.5 6.5 H15.5" />
+            </>
+        ),
+    },
+    /**
+     * A three-way switching valve: the heat goes one way or the other -- to the heating or to the hot
+     * water. The box on the stem is its motor.
+     */
+    valve3: {
+        mode: 'stroke',
+        category: 'consumption',
+        label: 'icon_valve3',
+        body: (
+            <>
+                {threeWayBody()}
+                <path d="M12 14 V6.5" />
+                <rect
+                    x="8.5"
+                    y="2.5"
+                    width="7"
+                    height="4"
+                    rx="1"
+                />
+            </>
+        ),
+    },
+    /**
+     * A three-way mixing valve: it blends the return into the supply until the circuit behind it is as
+     * warm as it should be -- what a floor heating needs. Its motor is the round one.
+     */
+    mixer: {
+        mode: 'stroke',
+        category: 'consumption',
+        label: 'icon_mixer',
+        body: (
+            <>
+                {threeWayBody()}
+                <path d="M12 14 V8" />
+                <circle
+                    cx="12"
+                    cy="5"
+                    r="3"
+                />
+            </>
+        ),
+    },
+    /**
+     * The circulator of a heating plan: a circle, and the triangle in it that points the way it pumps.
+     * Different from the water pump on purpose -- in a heating plan this is the symbol people know.
+     */
+    circpump: {
+        mode: 'stroke',
+        category: 'consumption',
+        label: 'icon_circpump',
+        body: (
+            <>
+                <circle
+                    cx="12"
+                    cy="12"
+                    r="8.5"
+                />
+                <path d="M7.75 4.65 L20.5 12 L7.75 19.35" />
             </>
         ),
     },

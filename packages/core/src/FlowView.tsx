@@ -18,6 +18,7 @@ import { fitFontSize, textWidth } from './format';
 import { diagramStyle, type DiagramStyle } from './styles';
 import { withAlpha, type FlowTheme } from './theme';
 import { renderBuiltinIcon } from './icons';
+import type { EdgeGeometry } from './geometry';
 import type { EdgeRuntime, FlowRuntime, NodeRuntime } from './runtime';
 import type { FlowNode, Point } from './types';
 
@@ -103,6 +104,21 @@ function arrowHead(tip: Point, dir: Point, size: number): string {
     return `M${r(tip.x)} ${r(tip.y)} L${r(back.x - dir.y * half)} ${r(back.y + dir.x * half)} L${r(back.x + dir.y * half)} ${r(back.y - dir.x * half)} Z`;
 }
 
+/** One line as it is drawn: the line of a connection, or one pipe of a pair */
+interface Strand {
+    key: string;
+    geometry: EdgeGeometry;
+    color: string;
+    direction: 1 | -1 | 0;
+}
+
+/** What a connection draws: its line, or the supply and the return of a pair */
+function strandsOf(edge: EdgeRuntime): Strand[] {
+    return edge.pipes
+        ? edge.pipes.map((pipe, index) => ({ key: index ? 'return' : 'supply', ...pipe }))
+        : [{ key: 'line', geometry: edge.geometry, color: edge.color, direction: edge.direction }];
+}
+
 function EdgeLayer({
     edges,
     animate,
@@ -130,16 +146,18 @@ function EdgeLayer({
                     style={{ pointerEvents: 'none' }}
                 >
                     {edges.map(edge =>
-                        edge.visible && edge.active ? (
-                            <path
-                                key={edge.edge.id}
-                                d={edge.geometry.d}
-                                fill="none"
-                                stroke={edge.color}
-                                strokeWidth={edge.width + 2}
-                                strokeLinecap="round"
-                            />
-                        ) : null,
+                        edge.visible && edge.active
+                            ? strandsOf(edge).map(strand => (
+                                  <path
+                                      key={`${edge.edge.id}-${strand.key}`}
+                                      d={strand.geometry.d}
+                                      fill="none"
+                                      stroke={strand.color}
+                                      strokeWidth={edge.width + 2}
+                                      strokeLinecap="round"
+                                  />
+                              ))
+                            : null,
                     )}
                 </g>
             ) : null}
@@ -149,98 +167,110 @@ function EdgeLayer({
                 }
                 const isSelected = selected.has(edge.edge.id);
                 const moving = animate && edge.dotDuration > 0;
+                const strands = strandsOf(edge);
 
                 return (
                     <g key={edge.edge.id}>
-                        {isSelected ? (
-                            <path
-                                d={edge.geometry.d}
-                                fill="none"
-                                stroke={edge.color}
-                                strokeOpacity={0.3}
-                                strokeWidth={edge.width + 8}
-                                strokeLinecap="round"
-                            />
-                        ) : null}
-                        {look.tube ? (
-                            // The casing of a pipe: a wider, faint copy under the line, so the line
-                            // itself reads as what runs *inside* it
-                            <path
-                                d={edge.geometry.d}
-                                fill="none"
-                                stroke={withAlpha(edge.color, 0.3)}
-                                strokeWidth={edge.width * look.tube}
-                                strokeLinecap="round"
-                            />
-                        ) : null}
-                        <path
-                            d={edge.geometry.d}
-                            fill="none"
-                            stroke={edge.color}
-                            strokeWidth={edge.width}
-                            strokeLinecap="round"
-                        />
-                        {moving ? (
-                            <path
-                                className="ef-dots"
-                                d={edge.geometry.d}
-                                fill="none"
-                                // Light dots on the coloured line -- in a dark theme too, where
-                                // they are the bright pulses -- or dots in the line's colour
-                                stroke={look.dots === 'light' ? withAlpha('#FFFFFF', 0.9) : edge.color}
-                                strokeWidth={dotSize}
-                                strokeLinecap="round"
-                                // A dash of (almost) zero length plus a round cap is a dot. The gap
-                                // is what the animation shifts by, so dots stay evenly spaced
-                                // whatever the path length.
-                                strokeDasharray={`0.01 ${animationGap}`}
-                                style={
-                                    {
-                                        '--ef-dur': `${edge.dotDuration}s`,
-                                        '--ef-shift': `${edge.direction < 0 ? animationGap : -animationGap}px`,
-                                    } as React.CSSProperties
-                                }
-                            />
-                        ) : null}
-                        {look.arrowAtEnd && edge.active ? (
-                            // Where the energy arrives: the end the line runs to, or its start when the
-                            // flow runs backwards
-                            <path
-                                d={
-                                    edge.direction < 0
-                                        ? arrowHead(
-                                              edge.geometry.start,
-                                              { x: -edge.geometry.startDir.x, y: -edge.geometry.startDir.y },
-                                              Math.max(edge.width * 3.2, 10),
-                                          )
-                                        : arrowHead(
-                                              edge.geometry.end,
-                                              edge.geometry.endDir,
-                                              Math.max(edge.width * 3.2, 10),
-                                          )
-                                }
-                                fill={edge.color}
-                                stroke="none"
-                            />
-                        ) : null}
-                        {!look.arrowAtEnd && !moving && edge.active ? (
-                            <path
-                                d={arrowPath(
-                                    edge.geometry.mid,
-                                    edge.geometry.midDir,
-                                    // Big enough to read at a glance even on a thin line: the arrow
-                                    // has to carry the direction on its own here, since the dots
-                                    // that normally do that are standing still
-                                    Math.max(edge.width * 4, 12),
-                                    edge.direction < 0,
-                                )}
-                                fill="none"
-                                stroke={edge.color}
-                                strokeWidth={edge.width}
-                                strokeLinecap="round"
-                                strokeLinejoin="round"
-                            />
-                        ) : null}
+                        {isSelected
+                            ? strands.map(strand => (
+                                  <path
+                                      key={`sel-${strand.key}`}
+                                      d={strand.geometry.d}
+                                      fill="none"
+                                      stroke={strand.color}
+                                      strokeOpacity={0.3}
+                                      strokeWidth={edge.width + 8}
+                                      strokeLinecap="round"
+                                  />
+                              ))
+                            : null}
+                        {strands.map(strand => (
+                            <React.Fragment key={strand.key}>
+                                {look.tube ? (
+                                    // The casing of a pipe: a wider, faint copy under the line, so the
+                                    // line itself reads as what runs *inside* it
+                                    <path
+                                        d={strand.geometry.d}
+                                        fill="none"
+                                        stroke={withAlpha(strand.color, 0.3)}
+                                        strokeWidth={edge.width * look.tube}
+                                        strokeLinecap="round"
+                                    />
+                                ) : null}
+                                <path
+                                    d={strand.geometry.d}
+                                    fill="none"
+                                    stroke={strand.color}
+                                    strokeWidth={edge.width}
+                                    strokeLinecap="round"
+                                />
+                                {moving && strand.direction !== 0 ? (
+                                    <path
+                                        className="ef-dots"
+                                        d={strand.geometry.d}
+                                        fill="none"
+                                        // Light dots on the coloured line -- in a dark theme too, where
+                                        // they are the bright pulses -- or dots in the line's colour
+                                        stroke={look.dots === 'light' ? withAlpha('#FFFFFF', 0.9) : strand.color}
+                                        strokeWidth={dotSize}
+                                        strokeLinecap="round"
+                                        // A dash of (almost) zero length plus a round cap is a dot. The
+                                        // gap is what the animation shifts by, so dots stay evenly
+                                        // spaced whatever the path length.
+                                        strokeDasharray={`0.01 ${animationGap}`}
+                                        style={
+                                            {
+                                                '--ef-dur': `${edge.dotDuration}s`,
+                                                '--ef-shift': `${strand.direction < 0 ? animationGap : -animationGap}px`,
+                                            } as React.CSSProperties
+                                        }
+                                    />
+                                ) : null}
+                                {look.arrowAtEnd && edge.active && strand.direction !== 0 ? (
+                                    // Where the energy arrives: the end the line runs to, or its start
+                                    // when the flow runs backwards
+                                    <path
+                                        d={
+                                            strand.direction < 0
+                                                ? arrowHead(
+                                                      strand.geometry.start,
+                                                      {
+                                                          x: -strand.geometry.startDir.x,
+                                                          y: -strand.geometry.startDir.y,
+                                                      },
+                                                      Math.max(edge.width * 3.2, 10),
+                                                  )
+                                                : arrowHead(
+                                                      strand.geometry.end,
+                                                      strand.geometry.endDir,
+                                                      Math.max(edge.width * 3.2, 10),
+                                                  )
+                                        }
+                                        fill={strand.color}
+                                        stroke="none"
+                                    />
+                                ) : null}
+                                {!look.arrowAtEnd && !moving && edge.active && strand.direction !== 0 ? (
+                                    <path
+                                        d={arrowPath(
+                                            strand.geometry.mid,
+                                            strand.geometry.midDir,
+                                            // Big enough to read at a glance even on a thin line: the
+                                            // arrow has to carry the direction on its own here, since
+                                            // the dots that normally do that are standing still. Two
+                                            // pipes side by side get smaller ones, or they overlap.
+                                            Math.max(edge.width * (edge.pipes ? 3 : 4), edge.pipes ? 9 : 12),
+                                            strand.direction < 0,
+                                        )}
+                                        fill="none"
+                                        stroke={strand.color}
+                                        strokeWidth={edge.width}
+                                        strokeLinecap="round"
+                                        strokeLinejoin="round"
+                                    />
+                                ) : null}
+                            </React.Fragment>
+                        ))}
                     </g>
                 );
             })}
@@ -328,6 +358,14 @@ function EdgeLabels({
     );
 }
 
+/**
+ * Whether the colour of a node is its own -- set by the user, a rule or a colour scale -- rather than the
+ * plain colour of its kind
+ */
+function hasOwnColor(node: NodeRuntime, theme: FlowTheme): boolean {
+    return !!node.node.color || node.color !== theme.kinds[node.node.kind];
+}
+
 /** The body of a node: the shape, its tint and its fill level -- the charge of a battery, or a value against its maximum */
 function NodeShapeBody({
     node,
@@ -346,7 +384,9 @@ function NodeShapeBody({
 }): React.ReactElement {
     // Unique per rendered node, not per node id: two widgets on one page both have a "battery", and
     // a clip path found by id would clip the second one with the first one's outline
-    const clipId = `ef-clip-${React.useId().replace(/[^A-Za-z0-9_-]/g, '')}`;
+    const uid = React.useId().replace(/[^A-Za-z0-9_-]/g, '');
+    const clipId = `ef-clip-${uid}`;
+    const layersId = `ef-layers-${uid}`;
     const { rect, color } = node;
     // A card style draws every body as a card, circles included
     const shape = look.cards && node.shape !== 'none' ? 'card' : node.shape;
@@ -372,7 +412,12 @@ function NodeShapeBody({
         return chart ?? <></>;
     }
     const tint = withAlpha(color, theme.mode === 'dark' ? look.tint.dark : look.tint.light);
-    const outline = withAlpha(color, look.outline);
+    // A layered body is coloured by its temperatures; an outline in the colour of its kind would be a
+    // third colour on it, so it is the page's unless the node was given one
+    const outline =
+        node.gradient && !hasOwnColor(node, theme)
+            ? withAlpha(theme.textSecondary, 0.55)
+            : withAlpha(color, look.outline);
     const glow = glowId ? `url(#${glowId})` : undefined;
     // A circle in a gauge style shows its level along the outline; everything else fills up
     const level = node.level ?? 0;
@@ -417,8 +462,33 @@ function NodeShapeBody({
                 filter: shadowId ? `url(#${shadowId})` : undefined,
             })}
             {/* The base tint goes under the fill, so the empty part looks like the other nodes rather
-                than like a hole */}
-            {bodyShape({ fill: tint })}
+                than like a hole. A layered store is tinted by its temperatures instead: warm at the
+                top, cold at the bottom, which is the first thing anybody reads off a buffer */}
+            {node.gradient ? (
+                <>
+                    <linearGradient
+                        id={layersId}
+                        x1="0"
+                        y1="0"
+                        x2="0"
+                        y2="1"
+                    >
+                        <stop
+                            offset="8%"
+                            stopColor={node.gradient.top}
+                            stopOpacity={theme.mode === 'dark' ? 0.62 : 0.5}
+                        />
+                        <stop
+                            offset="92%"
+                            stopColor={node.gradient.bottom}
+                            stopOpacity={theme.mode === 'dark' ? 0.62 : 0.5}
+                        />
+                    </linearGradient>
+                    {bodyShape({ fill: `url(#${layersId})` })}
+                </>
+            ) : (
+                bodyShape({ fill: tint })
+            )}
             {glassId ? bodyShape({ fill: `url(#${glassId})` }) : null}
             {/* The fill is drawn inside the body, clipped to its shape, so a battery reads as a
                 container that fills up rather than as a number with a bar next to it. The step from
@@ -498,12 +568,15 @@ function CardContent({
     look,
     lines,
     glowId,
+    iconColor,
 }: {
     node: NodeRuntime;
     theme: FlowTheme;
     look: DiagramStyle;
     lines: CardLine[];
     glowId?: string;
+    /** What the icon is drawn with, when it is not the node's colour -- the layers of a store */
+    iconColor?: string;
 }): React.ReactElement {
     const { rect } = node;
     const cx = rect.x + rect.w / 2;
@@ -570,7 +643,7 @@ function CardContent({
                     x: iconX,
                     y: iconY,
                     size: iconSize,
-                    color: node.color,
+                    color: iconColor ?? node.color,
                     level: node.iconLevel,
                 }) ??
                     (node.icon && !node.icon.startsWith('ef:') ? (
@@ -605,6 +678,227 @@ function CardContent({
     );
 }
 
+/** The icon of a node, or its picture when it names a URL -- nothing for a name that is not known */
+function NodeIcon(props: {
+    node: NodeRuntime;
+    x: number;
+    y: number;
+    size: number;
+    color: string;
+}): React.ReactElement | null {
+    const { node, x, y, size, color } = props;
+    return (
+        renderBuiltinIcon(node.icon, { x, y, size, color, level: node.iconLevel }) ??
+        (node.icon && !node.icon.startsWith('ef:') ? (
+            <image
+                x={x - size / 2}
+                y={y - size / 2}
+                width={size}
+                height={size}
+                href={node.icon}
+                preserveAspectRatio="xMidYMid meet"
+            />
+        ) : null)
+    );
+}
+
+/**
+ * The gradient a symbol is drawn with when it has no body to be layered: in the icon's own 24 units,
+ * because it is referenced from inside the icon's transform -- and in user space rather than relative
+ * to each shape, since a horizontal line has a box of no height, and a gradient relative to it is
+ * not drawn at all.
+ */
+function IconLayers(props: { id: string; top: string; bottom: string }): React.ReactElement {
+    return (
+        <linearGradient
+            id={props.id}
+            gradientUnits="userSpaceOnUse"
+            x1="0"
+            y1="4"
+            x2="0"
+            y2="20"
+        >
+            <stop
+                offset="0%"
+                stopColor={props.top}
+            />
+            <stop
+                offset="100%"
+                stopColor={props.bottom}
+            />
+        </linearGradient>
+    );
+}
+
+/**
+ * A caption: one or more lines of text, optionally behind a sign in its colour -- a legend -- or on
+ * a tinted tag, for a status.
+ */
+function Caption(props: { node: NodeRuntime; theme: FlowTheme; className?: string }): React.ReactElement | null {
+    const { node, theme } = props;
+    const { marker, pill } = node.node;
+    // A tag whose state has not said anything yet still shows that it is there, like a value does
+    const text = node.text || node.node.label || (pill ? '–' : '');
+    if (!text) {
+        return null;
+    }
+    const { rect } = node;
+    const cx = rect.x + rect.w / 2;
+    const cy = rect.y + rect.h / 2;
+    const lines = text.split(/\r?\n/);
+    const size = node.fontSize;
+    const lineHeight = size * 1.25;
+    // With a sign in front, the sign carries the colour and the text is the page's -- a legend whose
+    // words are orange and blue is harder to read than one whose lines are
+    const textColor = marker && !pill ? theme.text : node.color;
+    const widest = Math.max(...lines.map(line => textWidth(line, size, true)));
+    const markerWidth = marker === 'line' ? size * 1.6 : marker === 'dot' ? size * 0.5 : 0;
+    const markerGap = marker ? size * 0.5 : 0;
+    const total = markerWidth + markerGap + widest;
+    // A legend lines up on its left edge, so its entries stand under each other; anything else is
+    // centred on the caption
+    const left = marker && !pill ? rect.x + size * 0.3 : cx - total / 2;
+    const firstY = cy - ((lines.length - 1) * lineHeight) / 2;
+    const padX = size * 0.7;
+    const padY = size * 0.35;
+    const boxHeight = lines.length * lineHeight + padY * 2;
+    const dark = theme.mode === 'dark';
+
+    return (
+        <g
+            className={props.className}
+            style={{ userSelect: 'none' }}
+        >
+            {pill ? (
+                <rect
+                    x={left - padX}
+                    y={cy - boxHeight / 2}
+                    width={total + padX * 2}
+                    height={boxHeight}
+                    rx={Math.min(boxHeight / 2, size)}
+                    fill={withAlpha(node.color, dark ? 0.16 : 0.1)}
+                    stroke={withAlpha(node.color, dark ? 0.45 : 0.35)}
+                    strokeWidth={1.2}
+                />
+            ) : null}
+            {marker === 'line' ? (
+                <path
+                    d={`M${left + size * 0.15} ${firstY} H${left + markerWidth - size * 0.15}`}
+                    stroke={node.color}
+                    strokeWidth={Math.max(size * 0.22, 2.5)}
+                    strokeLinecap="round"
+                />
+            ) : marker === 'dot' ? (
+                <circle
+                    cx={left + markerWidth / 2}
+                    cy={firstY}
+                    r={size * 0.22}
+                    fill={node.color}
+                />
+            ) : null}
+            <text
+                x={marker ? left + markerWidth + markerGap : cx}
+                y={firstY}
+                textAnchor={marker ? 'start' : 'middle'}
+                dominantBaseline="middle"
+                fontSize={size}
+                fontWeight={600}
+                fill={textColor}
+            >
+                {lines.map((line, index) => (
+                    <tspan
+                        key={index}
+                        x={marker ? left + markerWidth + markerGap : cx}
+                        dy={index ? lineHeight : 0}
+                    >
+                        {line}
+                    </tspan>
+                ))}
+            </text>
+        </g>
+    );
+}
+
+/**
+ * Label, value and extra values as one block beside the body, one line each.
+ *
+ * Above and below the block is centred on the node, left and right it is aligned to the body and
+ * centred on its height. A node with nothing to stand beside -- no body, no symbol -- gets the block
+ * in its own middle instead: a temperature on the background, with its name above it.
+ */
+function TextBlock(props: {
+    node: NodeRuntime;
+    theme: FlowTheme;
+    look: DiagramStyle;
+    lines: CardLine[];
+}): React.ReactElement | null {
+    const { node, theme, look, lines } = props;
+    if (!lines.length) {
+        return null;
+    }
+    const { rect } = node;
+    const cx = rect.x + rect.w / 2;
+    const cy = rect.y + rect.h / 2;
+    const heights = lines.map(line => line.size * 1.25);
+    const block = heights.reduce((sum, height) => sum + height, 0);
+    const gap = Math.max(node.fontSize * 0.45, 6);
+    const empty = node.shape === 'none' && !node.icon;
+    const position = empty ? 'center' : node.textPosition;
+
+    let x = cx;
+    let top = cy - block / 2;
+    let anchor: 'start' | 'middle' | 'end' = 'middle';
+    switch (position) {
+        case 'above':
+            top = rect.y - gap - block;
+            break;
+        case 'below':
+            top = rect.y + rect.h + gap;
+            break;
+        case 'left':
+            x = rect.x - gap;
+            anchor = 'end';
+            break;
+        case 'right':
+            x = rect.x + rect.w + gap;
+            anchor = 'start';
+            break;
+        default:
+            break;
+    }
+    const halo = look.panel ? theme.background : theme.mode === 'dark' ? '#000' : '#fff';
+    // Where each line's middle lies: the heights of the lines above it, added up
+    const centres = heights.map(
+        (height, index) => top + heights.slice(0, index).reduce((a, b) => a + b, 0) + height / 2,
+    );
+    return (
+        <g style={{ userSelect: 'none' }}>
+            {lines.map((line, index) => {
+                const centre = centres[index];
+                return (
+                    <text
+                        key={index}
+                        x={x}
+                        y={centre}
+                        textAnchor={anchor}
+                        dominantBaseline="middle"
+                        fontSize={line.size}
+                        fontWeight={line.weight}
+                        fill={line.color}
+                        // Beside the body the text sits wherever the lines run: a halo keeps it legible
+                        stroke={halo}
+                        strokeWidth={line.size * 0.3}
+                        strokeOpacity={look.panel ? 0.9 : 0.55}
+                        paintOrder="stroke"
+                    >
+                        {line.text}
+                    </text>
+                );
+            })}
+        </g>
+    );
+}
+
 function NodeLayer({
     nodes,
     theme,
@@ -616,6 +910,7 @@ function NodeLayer({
     glowId,
     iconGlowId,
     glassId,
+    idPrefix,
 }: {
     nodes: NodeRuntime[];
     theme: FlowTheme;
@@ -627,10 +922,12 @@ function NodeLayer({
     glowId?: string;
     iconGlowId?: string;
     glassId?: string;
+    /** Unique per rendered diagram, for the ids of what a node defines for itself */
+    idPrefix: string;
 }): React.ReactElement {
     return (
         <g className="ef-nodes">
-            {nodes.map(node => {
+            {nodes.map((node, index) => {
                 if (!node.visible) {
                     return null;
                 }
@@ -640,22 +937,18 @@ function NodeLayer({
                 const cy = rect.y + rect.h / 2;
                 const isSelected = selected.has(node.node.id);
                 const clickable = !!node.node.action && node.node.action.type !== 'none';
+                const classes = [clickable ? 'ef-clickable' : '', node.blink ? 'ef-blink' : '']
+                    .filter(Boolean)
+                    .join(' ');
 
                 if (node.node.kind === 'label') {
                     return (
-                        <text
+                        <Caption
                             key={node.node.id}
-                            x={cx}
-                            y={cy}
-                            textAnchor="middle"
-                            dominantBaseline="middle"
-                            fontSize={node.fontSize}
-                            fontWeight={600}
-                            fill={node.node.color || theme.text}
-                            style={{ userSelect: 'none' }}
-                        >
-                            {node.text || node.node.label || ''}
-                        </text>
+                            node={node}
+                            theme={theme}
+                            className={classes || undefined}
+                        />
                     );
                 }
 
@@ -690,17 +983,34 @@ function NodeLayer({
                 }
 
                 const hasBadges = node.badges.length > 0 || node.soc !== null || node.timeText !== null;
+                // Text beside the body: the body keeps only its symbol, and the block goes outside
+                const outside = node.textPosition !== 'inside';
+                // A store without a body is layered in its symbol instead -- a radiator, a floor loop
+                const layeredIcon =
+                    node.gradient && node.shape === 'none' ? `ef-icon-layers-${idPrefix}-${index}` : undefined;
+                // ... and the symbol in a layered body takes the colour of the text, which reads on warm
+                // and on cold alike, unless the node has a colour of its own
+                const iconColor = layeredIcon
+                    ? `url(#${layeredIcon})`
+                    : node.gradient && !hasOwnColor(node, theme)
+                      ? theme.text
+                      : node.color;
                 // In a wide, low box the icon sits left of the value and the text is centred in the
                 // room that is left; otherwise it sits above
-                const left = !!node.icon && iconPlacement(node.node) === 'left';
+                const left = !outside && !!node.icon && iconPlacement(node.node) === 'left';
                 const pad = left ? Math.max(rect.h * 0.18, 6) : 0;
-                const iconSize = left ? Math.min(rect.h * 0.56, rect.w * 0.3) : Math.min(rect.w, rect.h) * 0.34;
+                const iconSize = outside
+                    ? Math.min(rect.w, rect.h) * (node.shape === 'none' ? 0.9 : 0.62)
+                    : left
+                      ? Math.min(rect.h * 0.56, rect.w * 0.3)
+                      : Math.min(rect.w, rect.h) * 0.34;
                 const iconX = left ? rect.x + pad + iconSize / 2 : cx;
                 // Nothing where the number would be (`display: 'none'`): the icon takes the middle
                 // instead of keeping the lower half free for a number that is not coming -- a little
                 // above it when there are extra values, which then move up into the value's place
                 const hasValue = node.valueText.text !== '';
-                const iconY = left ? cy : hasValue ? cy - rect.h * 0.16 : hasBadges ? cy - rect.h * 0.12 : cy;
+                const iconY =
+                    left || outside ? cy : hasValue ? cy - rect.h * 0.16 : hasBadges ? cy - rect.h * 0.12 : cy;
                 const textX = left ? (rect.x + pad + iconSize + rect.x + rect.w - pad / 2) / 2 : cx;
                 // Room for the value: beside the icon, or across the box -- a little less in a circle,
                 // which is narrower below its middle. A node without a shape has no edge to run over.
@@ -714,19 +1024,34 @@ function NodeLayer({
                 // middle -- a small box with nothing but a number would otherwise look bottom-heavy
                 const valueY = node.icon && !left ? cy + rect.h * 0.15 : cy - (hasBadges ? node.fontSize * 0.4 : 0);
 
-                const classes = [clickable ? 'ef-clickable' : '', node.blink ? 'ef-blink' : '']
-                    .filter(Boolean)
-                    .join(' ');
-                const secondLine = [
+                const extras = [
                     node.soc !== null ? `${Math.round(node.soc)} %` : null,
                     ...node.badges.map(badge => (badge.label ? `${badge.label} ${badge.text}` : badge.text)),
                     node.timeText,
-                ]
-                    .filter(Boolean)
-                    .join('  ·  ');
+                ].filter((line): line is string => !!line);
+                const secondLine = extras.join('  ·  ');
                 const cardRadius = look.cards && node.shape !== 'none';
                 const valueSize = fitFontSize(node.valueText.text, node.fontSize, room, true);
                 const secondSize = fitFontSize(secondLine, node.fontSize * 0.64, room, false);
+                const label = node.node.label && !hideLabels ? node.node.label : '';
+                // Beside the body every extra value gets a line of its own: there is room for it
+                // there, and "Soll 50 °C" under "45,0 °C" reads better than both in one row
+                const blockLines: CardLine[] = outside
+                    ? [
+                          ...(label
+                              ? [{ text: label, size: node.labelFontSize, weight: 500, color: theme.textSecondary }]
+                              : []),
+                          ...(hasValue
+                              ? [{ text: node.valueText.text, size: node.fontSize, weight: 700, color: theme.text }]
+                              : []),
+                          ...extras.map(text => ({
+                              text,
+                              size: Math.max(node.fontSize * 0.7, node.labelFontSize * 0.9),
+                              weight: 400,
+                              color: theme.textSecondary,
+                          })),
+                      ]
+                    : [];
                 return (
                     <g
                         key={node.node.id}
@@ -736,6 +1061,15 @@ function NodeLayer({
                         onClick={clickable && onNodeClick ? event => onNodeClick(node.node, event) : undefined}
                     >
                         {node.node.label ? <title>{node.node.label}</title> : null}
+                        {layeredIcon && node.gradient ? (
+                            <defs>
+                                <IconLayers
+                                    id={layeredIcon}
+                                    top={node.gradient.top}
+                                    bottom={node.gradient.bottom}
+                                />
+                            </defs>
+                        ) : null}
 
                         {isSelected ? (
                             <rect
@@ -761,12 +1095,13 @@ function NodeLayer({
                             glassId={glassId}
                         />
 
-                        {look.labelInside ? (
+                        {look.labelInside && !outside ? (
                             <CardContent
                                 node={node}
                                 theme={theme}
                                 look={look}
                                 glowId={iconGlowId}
+                                iconColor={iconColor}
                                 lines={[
                                     ...(hasValue
                                         ? [
@@ -778,10 +1113,10 @@ function NodeLayer({
                                               },
                                           ]
                                         : []),
-                                    ...(node.node.label && !hideLabels
+                                    ...(label
                                         ? [
                                               {
-                                                  text: node.node.label,
+                                                  text: label,
                                                   size: Math.min(node.labelFontSize, node.fontSize * 0.8),
                                                   weight: 400,
                                                   color: theme.textSecondary,
@@ -802,27 +1137,29 @@ function NodeLayer({
                             />
                         ) : null}
 
-                        {look.labelInside
-                            ? null
-                            : (renderBuiltinIcon(node.icon, {
-                                  x: iconX,
-                                  y: iconY,
-                                  size: iconSize,
-                                  color: node.color,
-                                  level: node.iconLevel,
-                              }) ??
-                              (node.icon && !node.icon.startsWith('ef:') ? (
-                                  <image
-                                      x={iconX - iconSize / 2}
-                                      y={iconY - iconSize / 2}
-                                      width={iconSize}
-                                      height={iconSize}
-                                      href={node.icon}
-                                      preserveAspectRatio="xMidYMid meet"
-                                  />
-                              ) : null))}
+                        {look.labelInside && !outside ? null : look.labelInside && iconGlowId ? (
+                            // Beside the body in a style that draws its text inside: the symbol keeps
+                            // the glow it would have had in there
+                            <g filter={`url(#${iconGlowId})`}>
+                                <NodeIcon
+                                    node={node}
+                                    x={iconX}
+                                    y={iconY}
+                                    size={iconSize}
+                                    color={iconColor}
+                                />
+                            </g>
+                        ) : (
+                            <NodeIcon
+                                node={node}
+                                x={iconX}
+                                y={iconY}
+                                size={iconSize}
+                                color={iconColor}
+                            />
+                        )}
 
-                        {look.labelInside || !hasValue ? null : (
+                        {look.labelInside || outside || !hasValue ? null : (
                             <text
                                 x={textX}
                                 y={valueY}
@@ -837,7 +1174,7 @@ function NodeLayer({
                             </text>
                         )}
 
-                        {hasBadges && !look.labelInside ? (
+                        {hasBadges && !look.labelInside && !outside ? (
                             <text
                                 x={textX}
                                 y={valueY + (hasValue ? node.fontSize * 0.95 : 0)}
@@ -851,7 +1188,7 @@ function NodeLayer({
                             </text>
                         ) : null}
 
-                        {node.node.label && !hideLabels && !look.labelInside ? (
+                        {label && !look.labelInside && !outside ? (
                             <text
                                 x={cx}
                                 y={rect.y + rect.h + node.labelFontSize + 3}
@@ -866,8 +1203,17 @@ function NodeLayer({
                                 paintOrder="stroke"
                                 style={{ userSelect: 'none' }}
                             >
-                                {node.node.label}
+                                {label}
                             </text>
+                        ) : null}
+
+                        {outside ? (
+                            <TextBlock
+                                node={node}
+                                theme={theme}
+                                look={look}
+                                lines={blockLines}
+                            />
                         ) : null}
 
                         {/* A transparent shape over the whole node so a click anywhere on it counts,
@@ -1129,6 +1475,7 @@ export function FlowView(props: FlowViewProps): React.ReactElement {
                 glowId={look.glow ? glowId : undefined}
                 iconGlowId={look.glow ? iconGlowId : undefined}
                 glassId={look.glass ? glassId : undefined}
+                idPrefix={filterId}
             />
             {hideLabels ? null : (
                 <EdgeLabels

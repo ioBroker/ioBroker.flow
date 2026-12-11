@@ -182,6 +182,8 @@ export function collectOids(config: FlowConfig | undefined): string[] {
             walkSrc(badge.src, id => ids.add(id));
         }
         walkSrc(node.colorScale?.src, id => ids.add(id));
+        walkSrc(node.gradient?.top, id => ids.add(id));
+        walkSrc(node.gradient?.bottom, id => ids.add(id));
         walkSrc(node.energyToday?.src, id => ids.add(id));
         // A click action that writes or charts a state has to be subscribed too: `toggle` needs the
         // current value to know what to write, and `chart` needs the id to be resolvable

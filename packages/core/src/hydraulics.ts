@@ -40,6 +40,8 @@ export type HydraulicRole =
 const ROLE_BY_ICON: Record<string, HydraulicRole> = {
     valve: 'gate',
     waterpump: 'driver',
+    // The circulator of a heating plan drives its circuit the way a water pump drives a pipe
+    circpump: 'driver',
     watermeter: 'meter',
     flowsensor: 'meter',
     meter: 'meter',

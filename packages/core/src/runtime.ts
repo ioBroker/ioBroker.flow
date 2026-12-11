@@ -16,7 +16,8 @@ import {
     nodeShape,
     pageLabelSize,
 } from './defaults';
-import { anchorOf, edgeGeometry, offsetFromLine, type EdgeGeometry } from './geometry';
+import { anchorOf, edgeGeometry, offsetFromLine, offsetGeometry, type EdgeGeometry } from './geometry';
+import { gradientColors, pairOffset, PAIR_RETURN_COLOR, PAIR_SUPPLY_COLOR, type GradientColors } from './heat';
 import {
     amountUnit,
     formatTimestamp,
@@ -35,7 +36,17 @@ import { hasTemplate, renderTemplate } from './template';
 import { computeHydraulics, hydraulicNodes, type HydraulicFlow } from './hydraulics';
 import { resolveSrc, srcOids, type TimeGetter, type ValueGetter } from './values';
 import { muteColor, type FlowTheme } from './theme';
-import type { AnimationSettings, FlowConfig, FlowEdge, FlowNode, NodeKind, NodeShape, Point, Rect } from './types';
+import type {
+    AnimationSettings,
+    FlowConfig,
+    FlowEdge,
+    FlowNode,
+    NodeKind,
+    NodeShape,
+    Point,
+    Rect,
+    TextPosition,
+} from './types';
 
 export interface NodeBadgeRuntime {
     label?: string;
@@ -78,7 +89,19 @@ export interface NodeRuntime {
     stale: boolean;
     /** A rule asks for attention */
     blink: boolean;
+    /** The colours of a layered body, top and bottom; null for an evenly tinted one */
+    gradient: GradientColors | null;
+    /** Where label, value and extra values go, see `FlowNode.textPosition` */
+    textPosition: TextPosition;
     visible: boolean;
+}
+
+/** One pipe of a pair: its own route, its colour, and which way it runs */
+export interface PipeRuntime {
+    geometry: EdgeGeometry;
+    color: string;
+    /** Along the pipe's own route, which runs `from` -> `to` like the connection's: the return runs against it */
+    direction: 1 | -1 | 0;
 }
 
 export interface EdgeRuntime {
@@ -104,6 +127,8 @@ export interface EdgeRuntime {
     labelPos: Point;
     /** Seconds a dot needs to advance by one gap. 0 means: do not animate. */
     dotDuration: number;
+    /** The supply and the return of a `pair`, in that order; null for a single line */
+    pipes: PipeRuntime[] | null;
     visible: boolean;
 }
 
@@ -363,7 +388,8 @@ export function computeRuntime(
         node,
         rect: nodeRect(node),
         shape: nodeShape(node),
-        color: node.color || theme.kinds[node.kind] || theme.text,
+        // A caption is text first: without a colour of its own it is drawn in the colour of the page
+        color: node.color || (node.kind === 'label' ? theme.text : theme.kinds[node.kind]) || theme.text,
         // `undefined` takes the icon of the kind, `''` means the user removed it
         icon: node.icon === undefined ? defaultIcon(node.kind, config) : node.icon,
         value: null,
@@ -379,6 +405,8 @@ export function computeRuntime(
         chart: null,
         stale: false,
         blink: false,
+        gradient: null,
+        textPosition: node.textPosition ?? 'inside',
         visible: true,
     }));
 
@@ -469,7 +497,10 @@ export function computeRuntime(
          */
         const forwardColor = edge.color || fromNode.color;
         const reverseColor = edge.colorReverse || edge.color || toNode.color;
-        const litColor = direction < 0 ? reverseColor : forwardColor;
+        // A pair is told apart by its two colours, warm and cold: they do not follow the nodes, and
+        // they do not swap when the flow turns -- the supply stays the supply
+        const supplyColor = edge.color || PAIR_SUPPLY_COLOR;
+        const litColor = edge.pair ? supplyColor : direction < 0 ? reverseColor : forwardColor;
 
         const format = { ...mergeFormat(edge, documentFormat), unit };
         // A word instead of the amount, where the line names one for its state: the source that is
@@ -492,12 +523,30 @@ export function computeRuntime(
         // line that is half the text's width, above a horizontal one half its height. A chip brings
         // its own background, so it sits on the line instead of next to it.
         const normal = { x: Math.abs(geometry.midDir.y), y: Math.abs(geometry.midDir.x) };
+        const width = edgeWidth(edge, config) * look.lineScale;
+        // The two pipes of a pair lie either side of the route; a label beside them clears both
+        const offset = edge.pair ? pairOffset(width) : 0;
         const labelDistance = chipLabels
             ? 0
             : Math.max(
                   labelFontSize + 5,
                   normal.x * (textWidth(valueText.text, labelFontSize, true) / 2) + normal.y * labelFontSize * 0.6 + 12,
-              );
+              ) + offset;
+        const returnColor = edge.returnColor || PAIR_RETURN_COLOR;
+        const pipes: PipeRuntime[] | null = edge.pair
+            ? [
+                  {
+                      geometry: offsetGeometry(geometry, offset),
+                      color: active ? supplyColor : muteColor(supplyColor, theme),
+                      direction,
+                  },
+                  {
+                      geometry: offsetGeometry(geometry, -offset),
+                      color: active ? returnColor : muteColor(returnColor, theme),
+                      direction: direction === 0 ? 0 : direction > 0 ? -1 : 1,
+                  },
+              ]
+            : null;
 
         edges.push({
             edge,
@@ -507,12 +556,13 @@ export function computeRuntime(
             direction,
             active,
             color: active ? litColor : muteColor(litColor, theme),
-            inheritsColor: !edge.color && !(direction < 0 && edge.colorReverse),
-            width: edgeWidth(edge, config) * look.lineScale,
+            inheritsColor: !edge.pair && !edge.color && !(direction < 0 && edge.colorReverse),
+            width,
             geometry,
             valueText,
             labelPos: offsetFromLine(geometry.mid, geometry.midDir, labelDistance),
             dotDuration: active ? dotDuration(value === null ? null : magnitude, animation) : 0,
+            pipes,
             // Filled in below: whether an edge is drawn depends on whether its nodes are, and that
             // depends on values this pass does not have yet
             visible: !(edge.hideWhenIdle && !active),
@@ -534,6 +584,7 @@ export function computeRuntime(
                   units,
                   locale: theme.locale,
                   now,
+                  textMap: node.textMap,
               })
             : caption;
         const own = resolveSrc(node.value, get);
@@ -685,6 +736,15 @@ export function computeRuntime(
             runtime.color =
                 scaleColor(resolveSrc(node.colorScale.src, get, shown), node.colorScale.min, node.colorScale.max) ??
                 runtime.color;
+        }
+
+        if (node.gradient) {
+            // "Same as the value" is the usual top: the temperature the tank shows is the one at its top
+            runtime.gradient = gradientColors(
+                node.gradient,
+                resolveSrc(node.gradient.top, get, shown),
+                resolveSrc(node.gradient.bottom, get, shown),
+            );
         }
 
         // Rules last: they are the user's word on how the node looks, over every automatism. A text

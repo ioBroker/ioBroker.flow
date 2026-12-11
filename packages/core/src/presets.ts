@@ -11,7 +11,9 @@
  * two signed. A diagram that asks for "grid import" and "grid feed-in" separately is asking the user
  * to solve a problem the `signed` edge mode already solves.
  */
-import { mediumDefaults, type MediumId } from './media';
+import { PAIR_RETURN_COLOR, PAIR_SUPPLY_COLOR } from './heat';
+import { mediumDefaults, MEDIA, type MediumId } from './media';
+import { switchTextMap, SWITCH_OFF_COLOR } from './rules';
 import type { FlowConfig, FlowEdge, FlowNode } from './types';
 
 export type PresetId =
@@ -24,6 +26,8 @@ export type PresetId =
     | 'water-cistern'
     | 'gas-house'
     | 'heat-pump'
+    | 'heat-hydraulic'
+    | 'ventilation'
     | 'empty';
 
 export interface PresetInfo {
@@ -65,9 +69,27 @@ export const PRESETS: PresetInfo[] = [
         medium: 'water',
     },
     { id: 'gas-house', label: 'preset_gas_house', description: 'preset_gas_house_desc', medium: 'gas' },
+    {
+        id: 'heat-hydraulic',
+        label: 'preset_heat_hydraulic',
+        description: 'preset_heat_hydraulic_desc',
+        medium: 'heat',
+    },
     { id: 'heat-pump', label: 'preset_heat_pump', description: 'preset_heat_pump_desc', medium: 'heat' },
+    { id: 'ventilation', label: 'preset_ventilation', description: 'preset_ventilation_desc', medium: 'heat' },
     { id: 'empty', label: 'preset_empty', description: 'preset_empty_desc', medium: 'energy' },
 ];
+
+/**
+ * The four air streams of a ventilation unit, by temperature: cold outdoor air, the exhaust that gave
+ * its heat away, the warmed supply air, and the warm extract air it was taken from.
+ */
+const AIR = {
+    outdoor: PAIR_RETURN_COLOR,
+    exhaust: '#7F8EA3',
+    supply: PAIR_SUPPLY_COLOR,
+    extract: '#E3A73A',
+};
 
 /** Translates an i18n key; the editor passes the host's `I18n.t` */
 export type Translator = (key: string) => string;
@@ -90,6 +112,56 @@ function node(partial: FlowNode): FlowNode {
 
 function edge(partial: FlowEdge): FlowEdge {
     return partial;
+}
+
+/**
+ * A heating circuit between two elements: supply and return as one connection, routed at right
+ * angles like the pipes of a plan, and without a number on it -- a plan shows temperatures at the
+ * elements, not on the pipes.
+ */
+function circuit(from: string, to: string, fromSide: FlowEdge['fromSide'], toSide: FlowEdge['toSide']): FlowEdge {
+    return {
+        id: `${from}-${to}`,
+        from,
+        to,
+        value: { oid: '' },
+        mode: 'positive',
+        pair: true,
+        curve: 'orthogonal',
+        fromSide,
+        toSide,
+        showValue: false,
+    };
+}
+
+/** A temperature under a value: "Soll 50 °C", "Raum 21,5 °C" */
+function temperature(label: string): NonNullable<FlowNode['badges']>[number] {
+    return { label, src: { oid: '' }, unit: '°C', decimals: 1 };
+}
+
+/** A circulator as the palette places one: its state is a switch, and off it turns grey */
+function circulator(id: string, x: number, y: number, t: Translator): FlowNode {
+    return {
+        id,
+        kind: 'bus',
+        icon: 'circpump',
+        x,
+        y,
+        w: 46,
+        h: 46,
+        label: t('palette_pump'),
+        value: { oid: '' },
+        display: 'text',
+        textMap: switchTextMap(t('state_on'), t('state_off')),
+        color: MEDIA.heat.accent,
+        rules: [{ op: '==', value: 0, color: SWITCH_OFF_COLOR }],
+        textPosition: 'below',
+    };
+}
+
+/** One line of a legend: a short stroke in the colour, and what it means */
+function legend(id: string, x: number, y: number, text: string, color: string): FlowNode {
+    return { id, kind: 'label', x, y, w: 140, h: 26, text, marker: 'line', color, fontSize: 14 };
 }
 
 /**
@@ -374,6 +446,258 @@ export function buildPreset(id: PresetId, t: Translator): FlowConfig {
                     edge({ id: 'solar-buffer', from: 'solar', to: 'buffer', value: { oid: '' }, mode: 'positive' }),
                     edge({ id: 'buffer-heating', from: 'buffer', to: 'heating', value: { oid: '' }, mode: 'positive' }),
                     edge({ id: 'buffer-water', from: 'buffer', to: 'water', value: { oid: '' }, mode: 'positive' }),
+                ],
+            };
+
+        case 'heat-hydraulic':
+            // The plan of a heat pump installation as a heating engineer draws it: the outdoor unit,
+            // the switching valve that sends the heat to the hot water or to the buffer, and two
+            // circuits behind the buffer -- a mixed floor heating and the radiators upstairs. The
+            // temperatures sit beside the elements, the pipes are pairs, the stores are layered
+            return {
+                v: 1,
+                canvas: { w: 1100, h: 980, grid: 10 },
+                defaults: { ...defaultsOf('heat'), labelSize: 15 },
+                nodes: [
+                    legend('legend-supply', 100, 40, t('node_supply'), PAIR_SUPPLY_COLOR),
+                    legend('legend-return', 100, 70, t('node_return'), PAIR_RETURN_COLOR),
+                    node({
+                        id: 'mode',
+                        kind: 'label',
+                        x: 990,
+                        y: 45,
+                        w: 150,
+                        h: 32,
+                        text: '{{ val }}',
+                        value: { oid: '' },
+                        pill: true,
+                        marker: 'dot',
+                        color: '#E0901A',
+                        fontSize: 15,
+                    }),
+                    node({
+                        id: 'heatpump',
+                        kind: 'source',
+                        icon: 'outdoorunit',
+                        shape: 'rounded',
+                        x: 200,
+                        y: 330,
+                        w: 230,
+                        h: 150,
+                        label: t('node_heatpump'),
+                        textPosition: 'above',
+                    }),
+                    node({
+                        id: 'station',
+                        kind: 'bus',
+                        icon: 'valve3',
+                        shape: 'rounded',
+                        x: 540,
+                        y: 330,
+                        w: 130,
+                        h: 100,
+                        label: t('node_station'),
+                        value: { oid: '' },
+                        unit: 'bar',
+                        decimals: 1,
+                        textPosition: 'above',
+                    }),
+                    node({
+                        id: 'dhw',
+                        kind: 'storage',
+                        icon: 'coil',
+                        shape: 'rounded',
+                        x: 900,
+                        y: 330,
+                        w: 110,
+                        h: 220,
+                        label: t('node_hot_water'),
+                        value: { oid: '' },
+                        unit: '°C',
+                        decimals: 1,
+                        // The temperature it shows is the one at the top; the bottom has a sensor of its own
+                        gradient: { top: { same: 'value' }, bottom: { oid: '' } },
+                        badges: [
+                            { ...temperature(t('badge_target')), decimals: 0 },
+                            {
+                                label: t('badge_circulation'),
+                                src: { oid: '' },
+                                textMap: switchTextMap(t('state_on'), t('state_off')),
+                            },
+                        ],
+                        textPosition: 'above',
+                    }),
+                    node({
+                        id: 'outdoor',
+                        kind: 'bus',
+                        icon: 'thermometer',
+                        shape: 'none',
+                        x: 110,
+                        y: 580,
+                        w: 50,
+                        h: 70,
+                        label: t('node_outdoor'),
+                        value: { oid: '' },
+                        unit: '°C',
+                        decimals: 1,
+                        badges: [temperature(t('badge_average'))],
+                        textPosition: 'right',
+                    }),
+                    node({
+                        id: 'buffer',
+                        kind: 'storage',
+                        icon: '',
+                        shape: 'rounded',
+                        x: 330,
+                        y: 730,
+                        w: 120,
+                        h: 200,
+                        label: t('node_buffer'),
+                        value: { oid: '' },
+                        unit: '°C',
+                        decimals: 1,
+                        gradient: { top: { same: 'value' }, bottom: { oid: '' } },
+                        textPosition: 'left',
+                    }),
+                    node({
+                        id: 'mixer',
+                        kind: 'bus',
+                        icon: 'mixer',
+                        x: 515,
+                        y: 730,
+                        w: 54,
+                        h: 54,
+                        label: t('palette_mixer'),
+                        value: { oid: '' },
+                        unit: '%',
+                        textPosition: 'below',
+                    }),
+                    circulator('pump-floor', 640, 730, t),
+                    node({
+                        id: 'floor',
+                        kind: 'sink',
+                        icon: 'floorheating',
+                        shape: 'rounded',
+                        x: 820,
+                        y: 730,
+                        w: 130,
+                        h: 90,
+                        label: t('node_floor_heating'),
+                        value: { oid: '' },
+                        unit: '°C',
+                        decimals: 1,
+                        badges: [temperature(t('badge_target')), temperature(t('badge_room'))],
+                        textPosition: 'above',
+                    }),
+                    circulator('pump-radiators', 640, 890, t),
+                    node({
+                        id: 'radiators',
+                        kind: 'sink',
+                        icon: 'columnradiator',
+                        shape: 'none',
+                        x: 1000,
+                        y: 730,
+                        w: 110,
+                        h: 90,
+                        label: t('node_radiators'),
+                        value: { oid: '' },
+                        unit: '°C',
+                        decimals: 1,
+                        // No body to layer: the columns themselves are warm at the top
+                        gradient: {},
+                        badges: [temperature(t('badge_target')), temperature(t('badge_room'))],
+                        textPosition: 'above',
+                    }),
+                ],
+                edges: [
+                    circuit('heatpump', 'station', 'right', 'left'),
+                    circuit('station', 'dhw', 'right', 'left'),
+                    circuit('station', 'buffer', 'bottom', 'top'),
+                    circuit('buffer', 'mixer', 'right', 'left'),
+                    circuit('mixer', 'pump-floor', 'right', 'left'),
+                    circuit('pump-floor', 'floor', 'right', 'left'),
+                    circuit('buffer', 'pump-radiators', 'bottom', 'left'),
+                    circuit('pump-radiators', 'radiators', 'right', 'bottom'),
+                ],
+            };
+
+        case 'ventilation':
+            // A ventilation unit with heat recovery: four air streams, two pairs -- the outdoor air in
+            // and the exhaust out on one side, the supply air in and the extract air out on the
+            // other. The unit shows how much of the heat it keeps in the house, worked out from the
+            // three temperatures that say so
+            return {
+                v: 1,
+                canvas: { w: 940, h: 560, grid: 10 },
+                // Air is counted in m³/h, not in watts: against the heat medium's 8 kW every flow of a
+                // house would crawl at the slowest speed. 150 m³/h is a unit running at a middle stage
+                defaults: { ...defaultsOf('heat'), labelSize: 15, animation: { refPower: 150 } },
+                nodes: [
+                    legend('legend-outdoor', 100, 40, t('node_air_outdoor'), AIR.outdoor),
+                    legend('legend-exhaust', 100, 70, t('node_air_exhaust'), AIR.exhaust),
+                    legend('legend-supply', 280, 40, t('node_air_supply'), AIR.supply),
+                    legend('legend-extract', 280, 70, t('node_air_extract'), AIR.extract),
+                    node({
+                        id: 'outdoor',
+                        kind: 'source',
+                        icon: 'thermometer',
+                        x: 140,
+                        y: 330,
+                        label: t('node_outdoor'),
+                        value: { oid: '' },
+                        unit: '°C',
+                        decimals: 1,
+                    }),
+                    node({
+                        id: 'unit',
+                        kind: 'bus',
+                        icon: 'hrv',
+                        shape: 'rounded',
+                        x: 470,
+                        y: 330,
+                        w: 190,
+                        h: 130,
+                        label: t('node_ventilation'),
+                        // How much of the heat stays: what the supply air gained over the outdoor
+                        // air, against what the extract air had to give
+                        value: {
+                            expr: '(supply - outdoor) / (extract - outdoor) * 100',
+                            vars: { supply: { oid: '' }, outdoor: { oid: '' }, extract: { oid: '' } },
+                        },
+                        unit: '%',
+                        decimals: 0,
+                        badges: [temperature(t('node_air_supply')), temperature(t('node_air_exhaust'))],
+                        textPosition: 'above',
+                    }),
+                    node({
+                        id: 'rooms',
+                        kind: 'sink',
+                        icon: 'house',
+                        x: 800,
+                        y: 330,
+                        label: t('node_rooms'),
+                        value: { oid: '' },
+                        unit: '°C',
+                        decimals: 1,
+                    }),
+                ],
+                edges: [
+                    // Supply is the left of the way a pair runs: drawn to the right, the outdoor air
+                    // comes in on top and the exhaust leaves below it
+                    {
+                        ...circuit('outdoor', 'unit', 'right', 'left'),
+                        color: AIR.outdoor,
+                        returnColor: AIR.exhaust,
+                        unit: 'm³/h',
+                        showValue: true,
+                    },
+                    {
+                        ...circuit('unit', 'rooms', 'right', 'left'),
+                        color: AIR.supply,
+                        returnColor: AIR.extract,
+                        unit: 'm³/h',
+                        showValue: true,
+                    },
                 ],
             };
 

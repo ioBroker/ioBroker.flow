@@ -33,6 +33,12 @@ export interface EdgeGeometry {
     endDir: Point;
     /** The middle segment of an orthogonal route, which the editor lets the user drag sideways */
     segment?: EdgeSegment;
+    /**
+     * What the route is made of, so it can be drawn again a little to the side -- the second pipe of
+     * a pair: the corners of a polyline, or the four points of a curve
+     */
+    points?: Point[];
+    cubic?: [Point, Point, Point, Point];
 }
 
 /**
@@ -176,8 +182,13 @@ function format(value: number): string {
     return Number.isFinite(value) ? `${Math.round(value * 100) / 100}` : '0';
 }
 
-/** The route of a polyline, with the corners rounded off */
-function roundedPolyline(points: Point[], radius: number): string {
+/**
+ * The route of a polyline, with the corners rounded off.
+ *
+ * @param points the corners, ends included
+ * @param radius the rounding of every corner, or of corner `i` (counted from 1, the first inner point)
+ */
+function roundedPolyline(points: Point[], radius: number | ((index: number) => number)): string {
     if (points.length < 2) {
         return '';
     }
@@ -202,7 +213,7 @@ function roundedPolyline(points: Point[], radius: number): string {
         }
 
         // Never eat more than half of either segment, or consecutive corners would overlap
-        const r = Math.min(radius, incomingLength / 2, outgoingLength / 2);
+        const r = Math.min(typeof radius === 'number' ? radius : radius(i), incomingLength / 2, outgoingLength / 2);
         const start = {
             x: corner.x - (incoming.x / incomingLength) * r,
             y: corner.y - (incoming.y / incomingLength) * r,
@@ -354,6 +365,7 @@ export function edgeGeometry(
             mid,
             midDir,
             length: polylineLength(points),
+            points,
             ...polylineEnds(points),
         };
     }
@@ -366,6 +378,7 @@ export function edgeGeometry(
             mid,
             midDir,
             length: polylineLength(points),
+            points,
             ...polylineEnds(points),
         };
     }
@@ -379,6 +392,7 @@ export function edgeGeometry(
             midDir,
             length: polylineLength(points),
             segment,
+            points,
             ...polylineEnds(points),
         };
     }
@@ -396,6 +410,97 @@ export function edgeGeometry(
         startDir: cubicTangentAt(from.point, c1, c2, to.point, 0),
         end: to.point,
         endDir: cubicTangentAt(from.point, c1, c2, to.point, 1),
+        cubic: [from.point, c1, c2, to.point],
+    };
+}
+
+/** The normal on the left of a direction of travel -- up for a line running right, on screen */
+function leftOf(direction: Point): Point {
+    return { x: direction.y, y: -direction.x };
+}
+
+/** A polyline without the points that repeat the one before: they have no direction to offset by */
+function distinctPoints(points: Point[]): Point[] {
+    return points.filter(
+        (point, index) =>
+            index === 0 || length({ x: point.x - points[index - 1].x, y: point.y - points[index - 1].y }) > 1e-6,
+    );
+}
+
+/**
+ * The same route, moved sideways: the second pipe of a pair.
+ *
+ * A polyline moves each segment by `distance` along its normal and meets them again in a mitre, and
+ * its corners are rounded concentrically -- the outer pipe more, the inner one less -- so two pipes
+ * turning a corner keep their distance all the way round instead of touching in the bend. A curve
+ * moves its ends along their normals and each control point with the end it belongs to, which is the
+ * usual approximation of an offset Bézier and more than close enough for two lines a few units apart.
+ *
+ * @param geometry the route of the connection
+ * @param distance how far, in canvas units; positive is the left of the direction of travel
+ * @param cornerRadius the rounding of the route's own corners
+ * @returns the moved route, running the same way as the original
+ */
+export function offsetGeometry(geometry: EdgeGeometry, distance: number, cornerRadius = 16): EdgeGeometry {
+    if (geometry.cubic) {
+        const [p0, c1, c2, p3] = geometry.cubic;
+        const n0 = leftOf(geometry.startDir);
+        const n3 = leftOf(geometry.endDir);
+        const shift = (point: Point, normal: Point): Point => ({
+            x: point.x + normal.x * distance,
+            y: point.y + normal.y * distance,
+        });
+        const q0 = shift(p0, n0);
+        const q1 = shift(c1, n0);
+        const q2 = shift(c2, n3);
+        const q3 = shift(p3, n3);
+        return {
+            d: `M${format(q0.x)} ${format(q0.y)} C${format(q1.x)} ${format(q1.y)} ${format(q2.x)} ${format(q2.y)} ${format(q3.x)} ${format(q3.y)}`,
+            mid: cubicAt(q0, q1, q2, q3, 0.5),
+            midDir: cubicTangentAt(q0, q1, q2, q3, 0.5),
+            length: cubicLength(q0, q1, q2, q3),
+            start: q0,
+            startDir: geometry.startDir,
+            end: q3,
+            endDir: geometry.endDir,
+            cubic: [q0, q1, q2, q3],
+        };
+    }
+
+    const points = distinctPoints(geometry.points ?? [geometry.start, geometry.end]);
+    if (points.length < 2) {
+        return geometry;
+    }
+    const directions = points
+        .slice(1)
+        .map((point, i) => normalize({ x: point.x - points[i].x, y: point.y - points[i].y }));
+    const moved = points.map((point, i) => {
+        // The ends move along the normal of their one segment, a corner to where the two moved
+        // segments meet
+        const before = directions[Math.max(i - 1, 0)];
+        const after = directions[Math.min(i, directions.length - 1)];
+        const nb = leftOf(before);
+        const na = leftOf(after);
+        // 1 + cos of the angle between them; a route that doubles back has no mitre, so it is capped
+        const join = Math.max(1 + before.x * after.x + before.y * after.y, 0.25);
+        return { x: point.x + ((nb.x + na.x) / join) * distance, y: point.y + ((nb.y + na.y) / join) * distance };
+    });
+    // A left turn has the left pipe on the inside: its bend gets tighter by the distance, the other's
+    // wider by as much. The sign of the cross product says which way a corner turns.
+    const radius = (i: number): number => {
+        const before = directions[i - 1];
+        const after = directions[i];
+        const cross = before.x * after.y - before.y * after.x;
+        return Math.max(cornerRadius + Math.sign(cross) * distance, 1);
+    };
+    const { mid, midDir } = polylineMid(moved);
+    return {
+        d: roundedPolyline(moved, radius),
+        mid,
+        midDir,
+        length: polylineLength(moved),
+        points: moved,
+        ...polylineEnds(moved),
     };
 }
 

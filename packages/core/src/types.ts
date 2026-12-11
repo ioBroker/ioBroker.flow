@@ -168,6 +168,27 @@ export interface NodeRule {
 /** A key figure of the whole installation, computed from the nodes, see `rules.ts` */
 export type NodeKpi = 'autarky' | 'selfConsumption';
 
+/**
+ * Where the text of a node goes: `inside` is the usual place -- the value in the body, the label
+ * under it -- and the other four put label, value and extra values as one block beside the body.
+ */
+export type TextPosition = 'inside' | 'above' | 'below' | 'left' | 'right';
+
+/**
+ * A body drawn warm at the top and cold at the bottom, the way a buffer or a hot water tank is
+ * layered. See `FlowNode.gradient`.
+ */
+export interface NodeGradient {
+    /** The temperature at the top; omitted, the top is drawn hot */
+    top?: Src;
+    /** The temperature at the bottom; omitted, the bottom is drawn cold */
+    bottom?: Src;
+    /** The temperature drawn fully blue; default `GRADIENT_COLD` */
+    cold?: number;
+    /** The temperature drawn fully red; default `GRADIENT_HOT` */
+    hot?: number;
+}
+
 /** What happens when the user clicks the node */
 export interface NodeAction {
     type: 'none' | 'toggle' | 'setValue' | 'url' | 'view' | 'chart';
@@ -272,8 +293,28 @@ export interface FlowNode extends ValueFormat {
     energyToday?: { label?: string; src?: Src };
     /** Colour the node by a value between two limits, green to red -- a price, a load */
     colorScale?: { src: Src; min: number; max: number };
-    /** Content of a `label` node */
+    /**
+     * Draw the body warm at the top and cold at the bottom -- a buffer, a hot water tank. With
+     * temperatures the two ends take their colour from a scale between `cold` and `hot`; without, it
+     * is a fixed warm-to-cold blend. A node without a body draws its *symbol* that way instead, which
+     * is what makes a radiator or a floor heating loop read as warm.
+     */
+    gradient?: NodeGradient;
+    /**
+     * Where label, value and extra values go. Beside the body they form one block, one line each --
+     * the way a plan of an installation writes the temperatures next to the tank rather than into
+     * it -- and the body keeps only its symbol, as large as it fits. Omitted: `inside`.
+     */
+    textPosition?: TextPosition;
+    /** Content of a `label` node; a line break starts a new line */
     text?: string;
+    /**
+     * A sign in front of a caption, in its colour: a short `line` -- what a legend is made of -- or a
+     * `dot`. The text is then drawn in the colour of the page, so the sign is what carries the colour.
+     */
+    marker?: 'line' | 'dot';
+    /** Draw a caption as a tag: a rounded, tinted box in its colour, for a status such as "Heating" */
+    pill?: boolean;
     /**
      * What this element does to what flows through it, when the diagram works its flows out itself.
      * Left out it follows the kind and the symbol, see `defaultRole` in `hydraulics.ts`.
@@ -334,6 +375,18 @@ export interface FlowEdge extends ValueFormat {
     color?: string;
     /** Colour for the opposite direction. Omitted means: the colour of the `to` node. */
     colorReverse?: string;
+    /**
+     * Draw the connection as two pipes side by side, the way every heating circuit is drawn: the
+     * supply, which runs `from` -> `to`, and the return, which comes back. One value drives both -- the
+     * dots on the return run the other way at the same speed. The supply lies on the left of the way
+     * the connection was drawn, so a pair running to the right has its supply on top.
+     *
+     * `color` is then the colour of the supply (omitted: warm) and `returnColor` the one of the return
+     * (omitted: cold); neither follows the nodes, because the two colours are what tells the pipes apart.
+     */
+    pair?: boolean;
+    /** Colour of the return pipe of a `pair` */
+    returnColor?: string;
     width?: number;
     /**
      * Absolute value below which the edge counts as idle: no animation, muted colour. In the base

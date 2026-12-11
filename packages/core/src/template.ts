@@ -11,6 +11,7 @@
  */
 import { evalExpr } from './expr';
 import { formatTimestamp } from './format';
+import { rawText } from './rules';
 
 /** What a placeholder can ask a state for */
 const FIELDS = ['val', 'ts', 'lc', 'unit', 'ts_abs', 'lc_abs'] as const;
@@ -47,6 +48,12 @@ export interface TemplateContext {
     locale?: string;
     /** The present, for the relative times */
     now?: number;
+    /**
+     * Words for the raw value of the caption's own state -- `{ "1": "Heating" }` -- exactly as a node
+     * has them. Only `{{ val }}` of its own state is looked up: a status tag names its state once,
+     * and a code it does not know still shows as it is.
+     */
+    textMap?: Record<string, string>;
 }
 
 /**
@@ -207,7 +214,12 @@ export function renderTemplate(text: string, context: TemplateContext): string {
             return context.units?.(oid) ?? '';
         }
         if (field === 'val') {
-            return valueText(context.raw?.(oid), context.locale);
+            const value = context.raw?.(oid);
+            const word =
+                oid === context.own && value !== null && value !== undefined
+                    ? context.textMap?.[rawText(value)]
+                    : undefined;
+            return word ?? valueText(value, context.locale);
         }
         const time = context.times?.(oid);
         const stamp = field.startsWith('lc') ? time?.lc : time?.ts;

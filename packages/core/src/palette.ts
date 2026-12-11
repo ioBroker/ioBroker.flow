@@ -14,6 +14,10 @@
 import type { MediumId } from './media';
 import type { FlowNode, NodeKind } from './types';
 
+// They live with the rules, so that the templates can use them without importing the palette: a
+// template importing the palette pulled every template into the eager chunk of the vis-2 widget
+export { SWITCH_OFF_COLOR, switchTextMap } from './rules';
+
 export interface PaletteEntry {
     /** Unique within its medium; only used as a React key and in tests */
     id: string;
@@ -37,12 +41,6 @@ export interface PaletteEntry {
      */
     onOff?: [string, string];
 }
-
-/**
- * The colour of a switched element while it is off. Grey rather than the medium's colour, so a shut
- * valve is visibly shut; it is written into the document as an ordinary rule the user can change.
- */
-export const SWITCH_OFF_COLOR = '#64748B';
 
 /** The entries every medium ends with: a caption, a picture, and the thing that needs explaining */
 const TAIL: PaletteEntry[] = [
@@ -103,14 +101,19 @@ export const PALETTE: Record<MediumId, PaletteEntry[]> = {
     ],
     heat: [
         { id: 'source', kind: 'source' },
+        // The air-source heat pump is the one people have in the garden: its outdoor unit is what
+        // they recognise, the generic box stays the producer of the medium
+        { id: 'airpump', kind: 'source', icon: 'outdoorunit', label: 'palette_air_heatpump' },
         { id: 'sink', kind: 'sink' },
+        { id: 'floor', kind: 'sink', icon: 'floorheating', label: 'palette_floor' },
         { id: 'storage', kind: 'storage' },
+        { id: 'dhw', kind: 'storage', icon: 'dhwtank', label: 'palette_dhw' },
         { id: 'grid', kind: 'grid' },
         { id: 'meter', kind: 'bus', icon: 'meter', label: 'palette_meter', reads: true },
         {
             id: 'pump',
             kind: 'bus',
-            icon: 'waterpump',
+            icon: 'circpump',
             label: 'palette_pump',
             reads: true,
             onOff: ['state_on', 'state_off'],
@@ -123,24 +126,19 @@ export const PALETTE: Record<MediumId, PaletteEntry[]> = {
             reads: true,
             onOff: ['state_open', 'state_closed'],
         },
+        // Which way the heat goes -- to the heating or to the hot water: a position, not open or shut
+        { id: 'valve3', kind: 'bus', icon: 'valve3', label: 'palette_valve3', reads: true },
+        // How far it blends the return in, in percent
+        { id: 'mixer', kind: 'bus', icon: 'mixer', label: 'palette_mixer', reads: true },
+        { id: 'exchanger', kind: 'bus', icon: 'exchanger', label: 'palette_exchanger' },
+        // The air-to-air heat exchanger of a ventilation unit: four air streams and the share of heat
+        // it keeps in the house
+        { id: 'hrv', kind: 'bus', icon: 'hrv', label: 'palette_hrv', reads: true },
+        // Not in a line at all: the outdoor temperature, a room, a tank sensor
+        { id: 'sensor', kind: 'bus', icon: 'thermometer', label: 'palette_sensor', reads: true },
         ...TAIL,
     ],
 };
-
-/**
- * The words a switch shows instead of a number.
- *
- * `true` and `1` are the same thing to a person, and so are `false` and `0`; ioBroker delivers
- * either, depending on the adapter. The map is keyed by the raw value as text, which is what both
- * `FlowNode.textMap` and `NodeBadge.textMap` are looked up with.
- *
- * @param on the word for true
- * @param off the word for false
- * @returns the map
- */
-export function switchTextMap(on: string, off: string): Record<string, string> {
-    return { true: on, 1: on, false: off, 0: off };
-}
 
 /**
  * What such a map says for one of the two states.

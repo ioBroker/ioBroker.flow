@@ -36,6 +36,7 @@ import {
     type FlowNode,
     type FlowTheme,
     type MediumId,
+    type Src,
 } from '../packages/core/src/index';
 
 /** The real dictionary: a second copy of the labels drifts away with the next template */
@@ -85,7 +86,7 @@ function bind(config: FlowConfig): { config: FlowConfig; values: Record<string, 
 
 let cardCount = 0;
 
-function card(title: string, config: FlowConfig, values: Record<string, number>, theme: FlowTheme): string {
+function card(title: string, config: FlowConfig, values: Record<string, unknown>, theme: FlowTheme): string {
     // The same numbers as the raw state values: an element whose state is a switch shows a word,
     // and the word comes from the raw value, not from the number the getter hands over
     const runtime = computeRuntime(config, createValueGetter(values), theme, { raw: oid => values[oid] });
@@ -350,6 +351,106 @@ cards.push(card('ring · the pump stands · light', ringPump, PUMP_STANDS, LIGHT
 cards.push(card('ring · the pump stands · dark', ringPump, PUMP_STANDS, DARK_THEME));
 
 /**
+ * The heating plan and the ventilation unit with **every** field bound, the numbers of the picture the
+ * heating plan was modelled on: pairs that run and pairs that stand, layered stores, temperatures
+ * beside the elements, a status tag. The generic binding above only fills the lines, and a heating
+ * plan is read off its temperatures.
+ */
+function bindPlan(
+    config: FlowConfig,
+    numbers: Record<string, unknown>,
+): { config: FlowConfig; values: Record<string, unknown> } {
+    const values: Record<string, unknown> = {};
+    /** An empty state gets an id named after where it sits; a formula's variables each get theirs */
+    const bound = (src: Src | undefined, key: string): Src | undefined => {
+        if (!src) {
+            return src;
+        }
+        if ('oid' in src) {
+            values[`p.${key}`] = numbers[key];
+            return { ...src, oid: `p.${key}` };
+        }
+        if ('expr' in src) {
+            return {
+                ...src,
+                vars: Object.fromEntries(
+                    Object.entries(src.vars).map(([name, inner]) => [name, bound(inner, `${key}.${name}`)!]),
+                ),
+            };
+        }
+        return src;
+    };
+    const nodes = config.nodes.map(node => ({
+        ...node,
+        value: bound(node.value, node.id),
+        badges: node.badges?.map((badge, i) => ({ ...badge, src: bound(badge.src, `${node.id}.b${i}`)! })),
+        gradient: node.gradient
+            ? {
+                  ...node.gradient,
+                  top: bound(node.gradient.top, `${node.id}.top`),
+                  bottom: bound(node.gradient.bottom, `${node.id}.bottom`),
+              }
+            : undefined,
+    }));
+    const edges = config.edges.map(edge => ({ ...edge, value: bound(edge.value, edge.id)! }));
+    return { config: { ...config, nodes, edges }, values };
+}
+
+const HEAT_PLAN = bindPlan(
+    buildPreset('heat-hydraulic', key => LABELS[key] || key),
+    {
+        mode: 'Heizen',
+        station: 1.3,
+        dhw: 45,
+        'dhw.b0': 50,
+        'dhw.b1': false,
+        'dhw.bottom': 41.4,
+        outdoor: 7.6,
+        'outdoor.b0': 5.5,
+        buffer: 38.2,
+        'buffer.bottom': 27.5,
+        mixer: 62,
+        'pump-floor': true,
+        floor: 26.2,
+        'floor.b0': 31.3,
+        'floor.b1': 23,
+        // The radiators upstairs are warm enough: their pump stands, and so does their circuit
+        'pump-radiators': false,
+        radiators: 26.9,
+        'radiators.b0': 31.9,
+        'radiators.b1': 21.5,
+        // Watts of heat: the valve sends everything to the buffer, nothing to the hot water
+        'heatpump-station': 4200,
+        'station-dhw': 0,
+        'station-buffer': 4200,
+        'buffer-mixer': 2600,
+        'mixer-pump-floor': 2600,
+        'pump-floor-floor': 2600,
+        'buffer-pump-radiators': 0,
+        'pump-radiators-radiators': 0,
+    },
+);
+cards.push(card('heat plan, bound · light', HEAT_PLAN.config, HEAT_PLAN.values, LIGHT_THEME));
+cards.push(card('heat plan, bound · dark', HEAT_PLAN.config, HEAT_PLAN.values, DARK_THEME));
+
+const VENTILATION = bindPlan(
+    buildPreset('ventilation', key => LABELS[key] || key),
+    {
+        outdoor: 2,
+        rooms: 22,
+        'unit.supply': 18.6,
+        'unit.outdoor': 2,
+        'unit.extract': 22,
+        'unit.b0': 18.6,
+        'unit.b1': 5.4,
+        'outdoor-unit': 180,
+        'unit-rooms': 180,
+    },
+);
+cards.push(card('ventilation, bound · light', VENTILATION.config, VENTILATION.values, LIGHT_THEME));
+cards.push(card('ventilation, bound · dark', VENTILATION.config, VENTILATION.values, DARK_THEME));
+
+/**
  * Every style but the normal one, on a template and on the worked example, light and dark: a style has
  * to hold up in both modes of the host, and on a real installation as well as on a tidy template.
  */
@@ -376,6 +477,10 @@ for (const style of DIAGRAM_STYLE_IDS.filter(id => id !== 'normal')) {
     cards.push(
         card(`style ${style} · hybrid-12v · dark`, styled(boundExample.config), boundExample.values, DARK_THEME),
     );
+    // Pairs of pipes, layered stores and text beside the bodies: a style has to hold up on a heating
+    // plan as well, where a card or a glow meets a gradient
+    cards.push(card(`style ${style} · heat plan · light`, styled(HEAT_PLAN.config), HEAT_PLAN.values, LIGHT_THEME));
+    cards.push(card(`style ${style} · heat plan · dark`, styled(HEAT_PLAN.config), HEAT_PLAN.values, DARK_THEME));
     // A style that shows the level of a circle as a gauge: every node a circle, with levels to show
     if (diagramStyle(styled(template.config)).levelRing) {
         const gauges = styled({

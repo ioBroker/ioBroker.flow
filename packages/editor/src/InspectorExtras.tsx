@@ -6,7 +6,16 @@ import React from 'react';
 import { Box, Button, IconButton, Stack, TextField, Tooltip, Typography } from '@mui/material';
 import { Add, Clear, Image as ImageIcon } from '@mui/icons-material';
 
-import { isSrcState, switchText, withSwitchText, type FlowConfig, type FlowNode, type NodeRule } from '@flow/core';
+import {
+    GRADIENT_COLD,
+    GRADIENT_HOT,
+    isSrcState,
+    switchText,
+    withSwitchText,
+    type FlowConfig,
+    type FlowNode,
+    type NodeRule,
+} from '@flow/core';
 
 import { CheckRow, ColorRow, NumberField, Row, Section, SelectRow, TextFieldRow } from './fields';
 import { IconPickerDialog, IconPreview } from './IconPicker';
@@ -113,10 +122,16 @@ export function DerivedHint(props: { node: FlowNode; context: EditorContext }): 
     );
 }
 
-/** The key figure, today's energy, the translations, and when the value counts as stale */
-export function ValueDisplayFields(props: ExtrasProps): React.JSX.Element {
-    const { config, node, patch, context } = props;
-    // The two words of a switch have their own fields up at the source; this list is the rest
+/**
+ * Words for the other values a state may have -- a status, a mode, an error number. The two words
+ * of a switch have their own fields up at the source; this list is the rest.
+ */
+export function TextMapList(props: {
+    node: FlowNode;
+    patch: (values: Partial<FlowNode>) => void;
+    context: EditorContext;
+}): React.JSX.Element {
+    const { node, patch, context } = props;
     const map = Object.entries(node.textMap || {}).filter(([raw]) => !SWITCH_KEYS.includes(raw));
 
     const setMap = (entries: [string, string][]): void => {
@@ -124,6 +139,65 @@ export function ValueDisplayFields(props: ExtrasProps): React.JSX.Element {
         const next = Object.fromEntries([...switched, ...entries]);
         patch({ textMap: Object.keys(next).length ? next : undefined });
     };
+
+    return (
+        <Box sx={{ mt: 1 }}>
+            <Typography
+                variant="caption"
+                color="text.secondary"
+            >
+                {context.t('insp_text_map')}
+            </Typography>
+            {map.map(([raw, text], index) => (
+                <Stack
+                    key={index}
+                    direction="row"
+                    spacing={1}
+                    sx={{ alignItems: 'flex-end' }}
+                >
+                    <TextField
+                        variant="standard"
+                        size="small"
+                        label={context.t('insp_text_map_raw')}
+                        value={raw}
+                        onChange={event =>
+                            setMap(map.map((entry, i) => (i === index ? [event.target.value, entry[1]] : entry)))
+                        }
+                        sx={{ width: 90 }}
+                    />
+                    <TextField
+                        variant="standard"
+                        size="small"
+                        fullWidth
+                        label={context.t('insp_text_map_text')}
+                        value={text}
+                        onChange={event =>
+                            setMap(map.map((entry, i) => (i === index ? [entry[0], event.target.value] : entry)))
+                        }
+                    />
+                    <IconButton
+                        size="small"
+                        onClick={() => setMap(map.filter((_entry, i) => i !== index))}
+                    >
+                        <Clear fontSize="small" />
+                    </IconButton>
+                </Stack>
+            ))}
+            <Button
+                size="small"
+                startIcon={<Add />}
+                onClick={() => setMap([...map, [`${map.length}`, '']])}
+            >
+                {context.t('insp_text_map_add')}
+            </Button>
+        </Box>
+    );
+}
+
+/** The key figure, today's energy, the translations, and when the value counts as stale */
+export function ValueDisplayFields(props: ExtrasProps): React.JSX.Element {
+    const { config, node, patch, context } = props;
+    const map = Object.entries(node.textMap || {}).filter(([raw]) => !SWITCH_KEYS.includes(raw));
 
     return (
         <>
@@ -144,60 +218,11 @@ export function ValueDisplayFields(props: ExtrasProps): React.JSX.Element {
             ) : null}
 
             {node.display === 'text' || map.length ? (
-                <Box sx={{ mt: 1 }}>
-                    <Typography
-                        variant="caption"
-                        color="text.secondary"
-                    >
-                        {context.t('insp_text_map')}
-                    </Typography>
-                    {map.map(([raw, text], index) => (
-                        <Stack
-                            key={index}
-                            direction="row"
-                            spacing={1}
-                            sx={{ alignItems: 'flex-end' }}
-                        >
-                            <TextField
-                                variant="standard"
-                                size="small"
-                                label={context.t('insp_text_map_raw')}
-                                value={raw}
-                                onChange={event =>
-                                    setMap(
-                                        map.map((entry, i) => (i === index ? [event.target.value, entry[1]] : entry)),
-                                    )
-                                }
-                                sx={{ width: 90 }}
-                            />
-                            <TextField
-                                variant="standard"
-                                size="small"
-                                fullWidth
-                                label={context.t('insp_text_map_text')}
-                                value={text}
-                                onChange={event =>
-                                    setMap(
-                                        map.map((entry, i) => (i === index ? [entry[0], event.target.value] : entry)),
-                                    )
-                                }
-                            />
-                            <IconButton
-                                size="small"
-                                onClick={() => setMap(map.filter((_entry, i) => i !== index))}
-                            >
-                                <Clear fontSize="small" />
-                            </IconButton>
-                        </Stack>
-                    ))}
-                    <Button
-                        size="small"
-                        startIcon={<Add />}
-                        onClick={() => setMap([...map, [`${map.length}`, '']])}
-                    >
-                        {context.t('insp_text_map_add')}
-                    </Button>
-                </Box>
+                <TextMapList
+                    node={node}
+                    patch={patch}
+                    context={context}
+                />
             ) : null}
 
             <CheckRow
@@ -445,6 +470,69 @@ export function ColorScaleSection(props: ExtrasProps): React.JSX.Element {
                 sx={{ display: 'block', mt: 0.5 }}
             >
                 {context.t('insp_color_scale_hint')}
+            </Typography>
+        </Section>
+    );
+}
+
+/**
+ * Warm at the top, cold at the bottom: a buffer, a hot water tank -- or, for a node without a body,
+ * its symbol, which is how a radiator reads as warm.
+ */
+export function GradientSection(props: ExtrasProps): React.JSX.Element {
+    const { node, patch, context } = props;
+    const gradient = node.gradient;
+
+    return (
+        <Section title={context.t('insp_gradient')}>
+            <CheckRow
+                label={context.t('insp_gradient_on')}
+                value={!!gradient}
+                // The usual top is the temperature the node already shows
+                onChange={checked =>
+                    patch({ gradient: checked ? { top: node.value ? { same: 'value' } : undefined } : undefined })
+                }
+            />
+            {gradient ? (
+                <>
+                    <SourceField
+                        label={context.t('insp_gradient_top')}
+                        value={gradient.top}
+                        sameAsValue
+                        clearable
+                        context={context}
+                        onChange={top => patch({ gradient: { ...gradient, top } })}
+                    />
+                    <SourceField
+                        label={context.t('insp_gradient_bottom')}
+                        value={gradient.bottom}
+                        sameAsValue
+                        clearable
+                        context={context}
+                        onChange={bottom => patch({ gradient: { ...gradient, bottom } })}
+                    />
+                    <Row>
+                        <NumberField
+                            label={context.t('insp_gradient_cold')}
+                            value={gradient.cold}
+                            placeholder={GRADIENT_COLD}
+                            onChange={cold => patch({ gradient: { ...gradient, cold } })}
+                        />
+                        <NumberField
+                            label={context.t('insp_gradient_hot')}
+                            value={gradient.hot}
+                            placeholder={GRADIENT_HOT}
+                            onChange={hot => patch({ gradient: { ...gradient, hot } })}
+                        />
+                    </Row>
+                </>
+            ) : null}
+            <Typography
+                variant="caption"
+                color="text.secondary"
+                sx={{ display: 'block', mt: 0.5 }}
+            >
+                {context.t('insp_gradient_hint')}
             </Typography>
         </Section>
     );

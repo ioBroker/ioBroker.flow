@@ -52,6 +52,11 @@ export interface Medium {
      * user can change, and it is one literal for both themes -- like every colour a user picks.
      */
     accent?: string;
+    /**
+     * A new connection is a pair of pipes, supply and return, rather than one line. In a heating
+     * installation every circuit is drawn that way, and one pipe on its own reads as a leak.
+     */
+    pairs?: boolean;
     /** The icon a node of a kind gets when it names none */
     icons: Partial<Record<NodeKind, string>>;
 }
@@ -99,6 +104,9 @@ export const MEDIA: Record<MediumId, Medium> = {
         refValue: 8000,
         counterUnit: 'kWh',
         threshold: 1,
+        // The colour of the supply pipe: a running pump or an open valve carries the warm water
+        accent: '#F2884B',
+        pairs: true,
         icons: { source: 'heatpump', sink: 'radiator', storage: 'heatstorage', grid: 'flame' },
     },
 };

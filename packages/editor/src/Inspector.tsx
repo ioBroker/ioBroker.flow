@@ -22,6 +22,8 @@ import {
     nodeRect,
     nodeShape,
     pageLabelSize,
+    PAIR_RETURN_COLOR,
+    PAIR_SUPPLY_COLOR,
     removeEdge,
     removeNode,
     removeNodes,
@@ -47,6 +49,7 @@ import {
     type NodeKind,
     type NodeShape,
     type Side,
+    type TextPosition,
     type TimestampFormat,
     type UnitGetter,
 } from '@flow/core';
@@ -62,8 +65,10 @@ import {
     ColorScaleSection,
     DerivedHint,
     DisplaySelect,
+    GradientSection,
     RulesSection,
     SwitchTextFields,
+    TextMapList,
     ValueDisplayFields,
 } from './InspectorExtras';
 import {
@@ -98,6 +103,16 @@ const EDGE_CURVES: EdgeCurve[] = ['bezier', 'orthogonal', 'straight'];
 const SIDES: Side[] = ['auto', 'top', 'right', 'bottom', 'left'];
 const ACTION_TYPES = ['none', 'toggle', 'setValue', 'url', 'view', 'chart'] as const;
 const TIMESTAMPS = ['none', 'lc', 'ts'] as const;
+const TEXT_POSITIONS: TextPosition[] = ['inside', 'above', 'below', 'left', 'right'];
+const MARKERS = ['none', 'line', 'dot'] as const;
+/** The arrow each text position is shown with: the side the text goes to, the cross for "in the body" */
+const TEXT_SIDES: Record<TextPosition, Side> = {
+    inside: 'auto',
+    above: 'top',
+    below: 'bottom',
+    left: 'left',
+    right: 'right',
+};
 
 /** What an element can be in the flow, in the order the list offers them */
 const HYDRAULIC_ROLES = ['supply', 'store', 'gate', 'driver', 'meter', 'demand', 'pass'] as const;
@@ -261,6 +276,7 @@ function NodePanel(props: InspectorProps & { node: FlowNode }): React.JSX.Elemen
                     <TextFieldRow
                         label={context.t('insp_text')}
                         value={node.text}
+                        multiline
                         onChange={text => patch({ text })}
                     />
                     <Typography
@@ -277,6 +293,21 @@ function NodePanel(props: InspectorProps & { node: FlowNode }): React.JSX.Elemen
                         context={context}
                         onChange={oid => patch({ value: oid ? { oid } : undefined })}
                     />
+                    {/* Words for what `{{ val }}` reads: a status tag shows "Heating", not "1" */}
+                    {node.value && isSrcState(node.value) && node.value.oid ? (
+                        <>
+                            <SwitchTextFields
+                                node={node}
+                                patch={patch}
+                                context={context}
+                            />
+                            <TextMapList
+                                node={node}
+                                patch={patch}
+                                context={context}
+                            />
+                        </>
+                    ) : null}
                     <NumberField
                         label={context.t('insp_font_size')}
                         value={node.fontSize}
@@ -284,7 +315,43 @@ function NodePanel(props: InspectorProps & { node: FlowNode }): React.JSX.Elemen
                         min={4}
                         onChange={fontSize => patch({ fontSize })}
                     />
+                    <ColorRow
+                        id={`ef-caption-color-${node.id}`}
+                        label={context.t('insp_color')}
+                        value={node.color}
+                        onChange={value => patch({ color: value })}
+                    />
+                    <Row>
+                        <SelectRow
+                            label={context.t('insp_marker')}
+                            value={node.marker ?? 'none'}
+                            options={MARKERS.map(value => ({ value, label: context.t(`marker_${value}`) }))}
+                            onChange={marker => patch({ marker: marker === 'none' ? undefined : marker })}
+                        />
+                        <CheckRow
+                            label={context.t('insp_pill')}
+                            value={node.pill}
+                            onChange={pill => patch({ pill: pill || undefined })}
+                        />
+                    </Row>
+                    <Typography
+                        variant="caption"
+                        color="text.secondary"
+                        sx={{ display: 'block', mt: 0.5 }}
+                    >
+                        {context.t('insp_marker_hint')}
+                    </Typography>
                 </Section>
+            ) : null}
+
+            {node.kind === 'label' ? (
+                <RulesSection
+                    config={config}
+                    node={node}
+                    patch={patch}
+                    context={context}
+                    color={color}
+                />
             ) : null}
 
             {node.kind !== 'label' ? (
@@ -346,7 +413,7 @@ function NodePanel(props: InspectorProps & { node: FlowNode }): React.JSX.Elemen
                         fallback={defaultNodeColor(node.kind)}
                         onChange={value => patch({ color: value })}
                     />
-                    {node.kind !== 'bus' && node.kind !== 'image' ? (
+                    {node.kind !== 'image' && (node.kind !== 'bus' || node.icon) ? (
                         <SelectRow
                             label={context.t('insp_shape')}
                             value={node.shape}
@@ -362,6 +429,20 @@ function NodePanel(props: InspectorProps & { node: FlowNode }): React.JSX.Elemen
                                 icon: SHAPE_ICONS[shape],
                             }))}
                             onChange={shape => patch({ shape: shape || undefined })}
+                        />
+                    ) : null}
+                    {!isDecoration ? (
+                        <SelectRow
+                            label={context.t('insp_text_position')}
+                            value={node.textPosition ?? 'inside'}
+                            options={TEXT_POSITIONS.map(value => ({
+                                value,
+                                label: context.t(`text_position_${value}`),
+                                icon: SIDE_ICONS[TEXT_SIDES[value]],
+                            }))}
+                            onChange={textPosition =>
+                                patch({ textPosition: textPosition === 'inside' ? undefined : textPosition })
+                            }
                         />
                     ) : null}
                     <Row>
@@ -543,6 +624,14 @@ function NodePanel(props: InspectorProps & { node: FlowNode }): React.JSX.Elemen
                     />
 
                     <ColorScaleSection
+                        config={config}
+                        node={node}
+                        patch={patch}
+                        context={context}
+                        color={color}
+                    />
+
+                    <GradientSection
                         config={config}
                         node={node}
                         patch={patch}
@@ -894,27 +983,61 @@ function EdgePanel(props: InspectorProps & { edge: FlowEdge }): React.JSX.Elemen
             </Section>
 
             <Section title={context.t('insp_appearance')}>
-                <ColorRow
-                    id={`ef-edge-color-${edge.id}`}
-                    label={context.t('insp_color_forward')}
-                    value={edge.color}
-                    onChange={color => patch({ color })}
+                <CheckRow
+                    label={context.t('insp_pair')}
+                    value={edge.pair}
+                    onChange={pair => patch({ pair: pair || undefined })}
                 />
-                {mode !== 'positive' ? (
-                    <ColorRow
-                        id={`ef-edge-color-rev-${edge.id}`}
-                        label={context.t('insp_color_reverse')}
-                        value={edge.colorReverse}
-                        onChange={colorReverse => patch({ colorReverse })}
-                    />
-                ) : null}
-                <Typography
-                    variant="caption"
-                    color="text.secondary"
-                    sx={{ display: 'block', mb: 1 }}
-                >
-                    {context.t('insp_color_hint')}
-                </Typography>
+                {edge.pair ? (
+                    <>
+                        {/* Two pipes, told apart by warm and cold: neither follows a node */}
+                        <ColorRow
+                            id={`ef-edge-color-${edge.id}`}
+                            label={context.t('insp_color_supply')}
+                            value={edge.color}
+                            fallback={PAIR_SUPPLY_COLOR}
+                            onChange={color => patch({ color })}
+                        />
+                        <ColorRow
+                            id={`ef-edge-color-ret-${edge.id}`}
+                            label={context.t('insp_color_return')}
+                            value={edge.returnColor}
+                            fallback={PAIR_RETURN_COLOR}
+                            onChange={returnColor => patch({ returnColor })}
+                        />
+                        <Typography
+                            variant="caption"
+                            color="text.secondary"
+                            sx={{ display: 'block', mb: 1 }}
+                        >
+                            {context.t('insp_pair_hint')}
+                        </Typography>
+                    </>
+                ) : (
+                    <>
+                        <ColorRow
+                            id={`ef-edge-color-${edge.id}`}
+                            label={context.t('insp_color_forward')}
+                            value={edge.color}
+                            onChange={color => patch({ color })}
+                        />
+                        {mode !== 'positive' ? (
+                            <ColorRow
+                                id={`ef-edge-color-rev-${edge.id}`}
+                                label={context.t('insp_color_reverse')}
+                                value={edge.colorReverse}
+                                onChange={colorReverse => patch({ colorReverse })}
+                            />
+                        ) : null}
+                        <Typography
+                            variant="caption"
+                            color="text.secondary"
+                            sx={{ display: 'block', mb: 1 }}
+                        >
+                            {context.t('insp_color_hint')}
+                        </Typography>
+                    </>
+                )}
                 <NumberField
                     label={context.t('insp_line_width')}
                     value={edge.width}

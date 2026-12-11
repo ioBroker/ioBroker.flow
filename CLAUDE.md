@@ -539,6 +539,51 @@ rings after the templates -- one house connection, the same with a valve at half
 with the dead pipe between them, and a tank with its pump running and standing -- because that is the
 part no single assertion shows.
 
+## Heating plans
+
+`packages/core/src/heat.ts` holds the colours; the rest sits where it belongs (geometry, runtime,
+renderer). A heating plan is read off its temperatures and its two pipes, not off a number on one line.
+
+- **A pair is one edge, drawn as two pipes** (`edge.pair`). `offsetGeometry()` in `geometry.ts` moves
+  the computed route sideways: the supply to the *left of the way the route runs* (normal `(dy, -dx)`),
+  the return to the right. A polyline gets mitred corners and **concentric** radii (`r +- offset`,
+  by the sign of the turn), so the two pipes bend like a pair and not like two lines that happen to
+  be close; a curve shifts its control points along the end normals, which is good enough at a few
+  pixels. The route is still computed once, so a moved node moves both pipes.
+- **The return runs the other way** (`PipeRuntime.direction`), and the colours do **not** swap when
+  the flow does: the supply is the warm pipe whichever way the circuit is drawn. For the same reason
+  a pair never inherits a node's colour (`inheritsColor: false`) -- a rule on the heat pump must not
+  repaint both pipes. Idle, both are muted.
+- **A heat diagram makes pairs** (`Medium.pairs`, read by `createEdge`); every other medium keeps
+  single lines, and the old `heat-pump` template does too -- it is an overview of amounts, not a
+  piping plan.
+- **Layers are a gradient, not a fill level** (`node.gradient`). Top and bottom are sources
+  (`{ same: 'value' }` for the tank's own sensor), coloured blue to red between `cold` and `hot`;
+  an end nobody reads stays at its fixed colour, so an unbound template still looks like a store.
+  A body is filled with it; a node with `shape: 'none'` gets it **in its symbol**, with
+  `userSpaceOnUse` in icon units -- a stroke-only icon has horizontal parts whose box has no height,
+  and a gradient relative to that box draws nothing. A layered body takes the page's colour for its
+  outline and symbol unless it has a colour of its own (`hasOwnColor`), or the kind's colour would be
+  a third one on it.
+- **Text beside the body** (`node.textPosition`): label, value and every extra value stack in one
+  block (`TextBlock` in `FlowView`), one line each, with a halo because pipes run behind it.
+  `textBlockRect()` in `defaults.ts` estimates the block so `contentBounds`/`fitCanvas` keep it on
+  the canvas -- an estimate, since the values are not known there.
+- **Captions** may have several lines, a `marker` (a short line or a dot in the caption's colour --
+  a legend entry, whose words then keep the page's colour) and a `pill` (a tinted box -- a status
+  tag). `{{ val }}` of the caption's own state goes through its `textMap`, so "Heizen" comes from a
+  number; an empty pill shows a dash, so the tag stays visible.
+- **The templates do not switch on hydraulics.** A supply is always a giver, and a three-way valve
+  sends the flow to one side *or* the other, which `hydraulics.ts` cannot express. The lines of
+  `heat-hydraulic` are bound one by one; a circulator's switch greys its node and nothing more.
+- `switchTextMap` and `SWITCH_OFF_COLOR` live in `rules.ts` and are re-exported by `palette.ts`.
+  The templates import them from `rules`: importing anything from `palette.ts` in `presets.ts` made
+  rolldown put every template into the eager chunk of the vis-2 widget (+20 kB). A rule compares
+  `true`/`false` as 1/0 for the same reason they exist -- "off at 0" must grey a boolean pump.
+
+`npm run gallery` draws the heating plan and the ventilation unit bound to the numbers of the picture
+they were modelled on, and the heating plan once more in every style.
+
 ## What a caption says
 
 `packages/core/src/template.ts`. The text of a `label` node may carry placeholders: `{{ val }}` is

@@ -19,6 +19,7 @@ export * from './assistant';
 export * from './styles';
 export * from './format';
 export * from './media';
+export * from './heat';
 export * from './palette';
 export * from './template';
 export * from './hydraulics';

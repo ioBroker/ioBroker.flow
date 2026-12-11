@@ -233,6 +233,8 @@ export interface TextFieldRowProps {
     placeholder?: string;
     helperText?: string;
     error?: boolean;
+    /** Several lines; Enter starts a new one */
+    multiline?: boolean;
 }
 
 export function TextFieldRow(props: TextFieldRowProps): React.JSX.Element {
@@ -241,6 +243,7 @@ export function TextFieldRow(props: TextFieldRowProps): React.JSX.Element {
             variant="standard"
             size="small"
             fullWidth
+            multiline={props.multiline}
             label={props.label}
             value={props.value ?? ''}
             placeholder={props.placeholder}

@@ -23,7 +23,15 @@ import {
 import { collectOids, resolveSrc, toNumber, createValueGetter } from '../packages/core/src/values';
 import { computeRuntime } from '../packages/core/src/runtime';
 import { MEDIA, MEDIUM_IDS, mediumDefaults, mediumOf } from '../packages/core/src/media';
-import { anchorOf, bendAt, edgeGeometry } from '../packages/core/src/geometry';
+import { anchorOf, bendAt, edgeGeometry, offsetGeometry } from '../packages/core/src/geometry';
+import {
+    GRADIENT_COLD,
+    GRADIENT_HOT,
+    gradientColors,
+    heatColor,
+    PAIR_RETURN_COLOR,
+    PAIR_SUPPLY_COLOR,
+} from '../packages/core/src/heat';
 import {
     DEFAULT_ANIMATION,
     DEFAULT_CANVAS,
@@ -35,6 +43,7 @@ import {
     nodeRect,
     pageLabelSize,
     edgeThreshold,
+    textBlockRect,
 } from '../packages/core/src/defaults';
 import { CLIPBOARD_FORMAT, copyNodes, parseClipboard, pasteNodes } from '../packages/core/src/clipboard';
 import { cachedUnit, loadUnits, sourceUnit } from '../packages/core/src/units';
@@ -89,6 +98,7 @@ import {
     slugify,
 } from '../packages/core/src/storage';
 import {
+    contentBounds,
     createEdge,
     createNode,
     fitCanvas,
@@ -108,7 +118,7 @@ import {
     themeFromMui,
     withAlpha,
 } from '../packages/core/src/theme';
-import type { FlowConfig, FlowNode } from '../packages/core/src/types';
+import type { FlowConfig, FlowEdge, FlowNode } from '../packages/core/src/types';
 
 describe('expr', () => {
     it('evaluates arithmetic with the usual precedence', () => {
@@ -3283,5 +3293,329 @@ describe('presets', () => {
         const grid = config.edges.find(edge => edge.from === 'grid')!;
         assert.equal(grid.mode, 'signed');
         assert.equal(grid.reverse, undefined);
+    });
+});
+
+describe('heating plans', () => {
+    /** Two nodes side by side and one connection between them */
+    function circuit(edge: Partial<FlowEdge> = {}): FlowConfig {
+        return {
+            v: 1,
+            canvas: { w: 600, h: 300 },
+            defaults: mediumDefaults('heat'),
+            nodes: [
+                { id: 'a', kind: 'source', x: 100, y: 150, shape: 'square' },
+                { id: 'b', kind: 'sink', x: 500, y: 150, shape: 'square' },
+            ],
+            edges: [{ id: 'a-b', from: 'a', to: 'b', value: { oid: 'flow' }, pair: true, curve: 'straight', ...edge }],
+        };
+    }
+
+    it('moves a route sideways, the left of the way it runs being up for a line to the right', () => {
+        const line = edgeGeometry(
+            { point: { x: 0, y: 100 }, dir: { x: 1, y: 0 } },
+            { point: { x: 200, y: 100 }, dir: { x: -1, y: 0 } },
+            'straight',
+        );
+        const left = offsetGeometry(line, 5);
+        assert.deepEqual(left.start, { x: 0, y: 95 });
+        assert.deepEqual(left.end, { x: 200, y: 95 });
+        assert.deepEqual(offsetGeometry(line, -5).start, { x: 0, y: 105 });
+
+        // Downwards the left is on the right of the screen: the supply of a pipe going down lies right
+        const down = edgeGeometry(
+            { point: { x: 50, y: 0 }, dir: { x: 0, y: 1 } },
+            { point: { x: 50, y: 200 }, dir: { x: 0, y: -1 } },
+            'straight',
+        );
+        assert.equal(offsetGeometry(down, 5).start.x, 55);
+    });
+
+    it('turns a corner with both pipes at the same distance, the outer bend wider', () => {
+        // Right, then down: a right turn, so the left pipe is the outer one
+        const route = edgeGeometry(
+            { point: { x: 0, y: 0 }, dir: { x: 1, y: 0 } },
+            { point: { x: 200, y: 200 }, dir: { x: 0, y: -1 } },
+            'orthogonal',
+        );
+        const outer = offsetGeometry(route, 6, 16);
+        const inner = offsetGeometry(route, -6, 16);
+        // The corner moves out along both normals, the mitre of a right angle
+        assert.deepEqual(outer.points?.[1], { x: 206, y: -6 });
+        assert.deepEqual(inner.points?.[1], { x: 194, y: 6 });
+        // Concentric: 16 + 6 outside, 16 - 6 inside -- the quadratic corners start that far from it
+        assert.ok(outer.d.includes('L184 -6 Q206 -6 206 16'), outer.d);
+        assert.ok(inner.d.includes('L184 6 Q194 6 194 16'), inner.d);
+        // Both run the way the route runs
+        assert.deepEqual(outer.endDir, route.endDir);
+    });
+
+    it('draws a pair as a warm supply and a cold return, running opposite ways', () => {
+        const runtime = computeRuntime(circuit(), createValueGetter({ flow: 3000 }), LIGHT_THEME);
+        const edge = runtime.edges[0];
+        assert.ok(edge.pipes, 'a pair has two pipes');
+        const [supply, ret] = edge.pipes;
+        assert.equal(supply.color, PAIR_SUPPLY_COLOR);
+        assert.equal(ret.color, PAIR_RETURN_COLOR);
+        assert.equal(supply.direction, 1);
+        assert.equal(ret.direction, -1, 'the return comes back');
+        // To the right, the supply is the upper pipe
+        assert.ok(supply.geometry.start.y < ret.geometry.start.y);
+        // The colours are the pipes' own: a rule on the producer does not repaint them
+        assert.equal(edge.inheritsColor, false);
+
+        // Backwards, both turn -- the supply stays the warm one
+        const back = computeRuntime(circuit(), createValueGetter({ flow: -3000 }), LIGHT_THEME).edges[0].pipes!;
+        assert.deepEqual(
+            back.map(pipe => [pipe.color, pipe.direction]),
+            [
+                [PAIR_SUPPLY_COLOR, -1],
+                [PAIR_RETURN_COLOR, 1],
+            ],
+        );
+
+        // Standing still, both are muted and neither has a direction
+        const still = computeRuntime(circuit(), createValueGetter({ flow: 0 }), LIGHT_THEME).edges[0].pipes!;
+        assert.ok(
+            still.every(
+                pipe => pipe.direction === 0 && pipe.color !== PAIR_SUPPLY_COLOR && pipe.color !== PAIR_RETURN_COLOR,
+            ),
+        );
+
+        // Colours of its own win, and a single line has no pipes
+        const own = computeRuntime(
+            circuit({ color: '#FF0000', returnColor: '#00FF00' }),
+            createValueGetter({ flow: 3000 }),
+            LIGHT_THEME,
+        ).edges[0].pipes!;
+        assert.deepEqual(
+            own.map(pipe => pipe.color),
+            ['#FF0000', '#00FF00'],
+        );
+        assert.equal(
+            computeRuntime(circuit({ pair: undefined }), createValueGetter({ flow: 3000 }), LIGHT_THEME).edges[0].pipes,
+            null,
+        );
+    });
+
+    it('keeps the value of a pair clear of both pipes', () => {
+        const single = computeRuntime(
+            circuit({ pair: undefined, showValue: true }),
+            createValueGetter({ flow: 3000 }),
+            LIGHT_THEME,
+        );
+        const pair = computeRuntime(circuit({ showValue: true }), createValueGetter({ flow: 3000 }), LIGHT_THEME);
+        assert.ok(pair.edges[0].labelPos.y < single.edges[0].labelPos.y, 'further above the line');
+    });
+
+    it('draws both pipes, each with dots of its own', () => {
+        const runtime = computeRuntime(circuit(), createValueGetter({ flow: 3000 }), DARK_THEME);
+        const markup = renderToStaticMarkup(React.createElement(FlowView, { runtime, theme: DARK_THEME }));
+        assert.equal(markup.match(/class="ef-dots"/g)?.length, 2);
+        // The supply's dots run along the route, the return's against it
+        assert.ok(markup.includes('--ef-shift:-26px'), markup);
+        assert.ok(markup.includes('--ef-shift:26px'), markup);
+    });
+
+    it('makes a new connection of a heating plan a pair, and nothing else', () => {
+        const heat: FlowConfig = { ...circuit(), edges: [] };
+        assert.equal(createEdge(heat, 'a', 'b').pair, true);
+        assert.equal(createEdge({ ...heat, defaults: undefined }, 'a', 'b').pair, undefined);
+        assert.equal(createEdge({ ...heat, defaults: mediumDefaults('water') }, 'a', 'b').pair, undefined);
+    });
+
+    it('colours a temperature from blue to red, and leaves an unknown end at its fixed colour', () => {
+        assert.equal(heatColor(GRADIENT_COLD, GRADIENT_COLD, GRADIENT_HOT), 'rgb(77, 142, 240)');
+        assert.equal(heatColor(GRADIENT_HOT, GRADIENT_COLD, GRADIENT_HOT), 'rgb(232, 93, 58)');
+        // Clamped at both ends, and nothing for an unknown value or a scale of no width
+        assert.equal(heatColor(-10, 20, 60), heatColor(20, 20, 60));
+        assert.equal(heatColor(null, 20, 60), undefined);
+        assert.equal(heatColor(30, 40, 40), undefined);
+
+        // Unbound: hot on top, cold below -- what every drawing of a store looks like
+        const fixed = gradientColors({}, null, null);
+        assert.equal(fixed.top, heatColor(GRADIENT_HOT, GRADIENT_COLD, GRADIENT_HOT));
+        assert.equal(fixed.bottom, heatColor(GRADIENT_COLD, GRADIENT_COLD, GRADIENT_HOT));
+        // A lukewarm tank is lukewarm at the top too
+        const tepid = gradientColors({ cold: 20, hot: 60 }, 30, 25);
+        assert.notEqual(tepid.top, fixed.top);
+    });
+
+    it('layers a store by its temperatures, the top read from its own value', () => {
+        const config: FlowConfig = {
+            v: 1,
+            canvas: { w: 300, h: 300 },
+            nodes: [
+                {
+                    id: 'tank',
+                    kind: 'storage',
+                    x: 150,
+                    y: 150,
+                    unit: '°C',
+                    value: { oid: 'top' },
+                    gradient: { top: { same: 'value' }, bottom: { oid: 'bottom' } },
+                },
+            ],
+            edges: [],
+        };
+        const runtime = computeRuntime(config, createValueGetter({ top: 60, bottom: 20 }), LIGHT_THEME);
+        assert.deepEqual(runtime.nodes[0].gradient, {
+            top: heatColor(60, GRADIENT_COLD, GRADIENT_HOT),
+            bottom: heatColor(20, GRADIENT_COLD, GRADIENT_HOT),
+        });
+        // The hosts have to subscribe to the bottom sensor as well
+        assert.deepEqual(collectOids(config).sort(), ['bottom', 'top']);
+        // The body is filled with it, and its outline is not the colour of its kind
+        const markup = renderToStaticMarkup(React.createElement(FlowView, { runtime, theme: LIGHT_THEME }));
+        assert.ok(markup.includes('<linearGradient'), 'the body is layered');
+        assert.ok(markup.includes(`stop-color="${heatColor(60, GRADIENT_COLD, GRADIENT_HOT)}"`));
+    });
+
+    it('layers the symbol of a node without a body', () => {
+        const config: FlowConfig = {
+            v: 1,
+            canvas: { w: 300, h: 300 },
+            nodes: [{ id: 'rad', kind: 'sink', icon: 'columnradiator', shape: 'none', x: 150, y: 150, gradient: {} }],
+            edges: [],
+        };
+        const runtime = computeRuntime(config, () => null, DARK_THEME);
+        const markup = renderToStaticMarkup(React.createElement(FlowView, { runtime, theme: DARK_THEME }));
+        // In the icon's own units, or a horizontal line -- a box of no height -- would not be drawn
+        assert.ok(markup.includes('gradientUnits="userSpaceOnUse"'), markup);
+        assert.match(markup, /stroke="url\(#ef-icon-layers-[^"]+\)"/);
+    });
+
+    it('writes label, value and every extra value beside the body, one line each', () => {
+        const config: FlowConfig = {
+            v: 1,
+            canvas: { w: 400, h: 400 },
+            nodes: [
+                {
+                    id: 'floor',
+                    kind: 'sink',
+                    icon: 'floorheating',
+                    shape: 'rounded',
+                    x: 200,
+                    y: 250,
+                    w: 120,
+                    h: 80,
+                    label: 'Floor',
+                    unit: '°C',
+                    value: { oid: 'flow' },
+                    badges: [
+                        { label: 'Target', src: { oid: 'target' }, unit: '°C' },
+                        { label: 'Room', src: { oid: 'room' }, unit: '°C' },
+                    ],
+                    textPosition: 'above',
+                },
+            ],
+            edges: [],
+        };
+        const runtime = computeRuntime(config, createValueGetter({ flow: 26.2, target: 31.3, room: 23 }), LIGHT_THEME);
+        const markup = renderToStaticMarkup(React.createElement(FlowView, { runtime, theme: LIGHT_THEME }));
+        const texts = [...markup.matchAll(/<text[^>]*y="([\d.]+)"[^>]*>([^<]*)<\/text>/g)].map(match => ({
+            y: Number(match[1]),
+            text: match[2],
+        }));
+        const order = texts.map(item => item.text);
+        assert.deepEqual(
+            order.filter(text => /Floor|26|Target|Room/.test(text)),
+            ['Floor', '26,2 °C', 'Target 31,3 °C', 'Room 23,0 °C'],
+        );
+        // All of it above the body, which starts at 210
+        assert.ok(
+            texts.every(item => item.y < 210),
+            JSON.stringify(texts),
+        );
+        // ... and nothing under it: the label is part of the block now
+        assert.equal(order.filter(text => text === 'Floor').length, 1);
+
+        // Fitting the canvas keeps the block in it
+        const block = textBlockRect(config.nodes[0], config)!;
+        assert.ok(block.y < 210 && block.y + block.h <= 210);
+        assert.equal(contentBounds(config)!.y, block.y);
+        assert.ok(fitCanvas(config).nodes[0].y - (210 - block.y) - 40 >= 40 - 1);
+    });
+
+    it('draws a caption on several lines, as a legend entry, and as a status tag with words', () => {
+        const caption = (node: Partial<FlowNode>): string =>
+            renderToStaticMarkup(
+                React.createElement(FlowView, {
+                    runtime: computeRuntime(
+                        {
+                            v: 1,
+                            canvas: { w: 300, h: 200 },
+                            nodes: [{ id: 'c', kind: 'label', x: 150, y: 100, ...node }],
+                            edges: [],
+                        },
+                        createValueGetter({ mode: 1 }),
+                        LIGHT_THEME,
+                        { raw: oid => (oid === 'mode' ? 1 : undefined) },
+                    ),
+                    theme: LIGHT_THEME,
+                }),
+            );
+        const lines = caption({ text: 'Soll 50 °C\nZirkulation aus' });
+        assert.equal(lines.match(/<tspan/g)?.length, 2);
+
+        // A legend: the stroke carries the colour, the words keep the colour of the page
+        const legend = caption({ text: 'Supply', marker: 'line', color: '#F2884B' });
+        assert.ok(legend.includes('stroke="#F2884B"'), legend);
+        assert.ok(legend.includes(`fill="${LIGHT_THEME.text}"`), legend);
+
+        // A tag reads its state through its own words, and still shows that it is there when it has none
+        const tag = caption({ text: '{{ val }}', value: { oid: 'mode' }, textMap: { 1: 'Heating' }, pill: true });
+        assert.ok(tag.includes('Heating'), tag);
+        assert.ok(tag.includes('<rect'), 'a tag has a box');
+        assert.ok(caption({ text: '{{ val }}', pill: true }).includes('–'));
+        // A caption without either is drawn as it always was
+        assert.ok(!caption({ text: 'Plain' }).includes('<rect'));
+    });
+
+    it('greys a switch that reports false, not only one that reports 0', () => {
+        const rule = { op: '==' as const, value: 0, color: '#64748B' };
+        assert.ok(ruleMatches(rule, false));
+        assert.ok(!ruleMatches(rule, true));
+        assert.ok(ruleMatches({ op: '>', value: 0 }, true));
+        // A text rule still compares as text
+        assert.ok(ruleMatches({ op: '==', value: 'true' }, true));
+        assert.ok(ruleMatches({ op: '==', value: 'false' }, false));
+    });
+
+    it('offers what a heating installation is made of', () => {
+        const ids = paletteOf('heat').map(entry => entry.id);
+        for (const id of ['airpump', 'floor', 'dhw', 'pump', 'valve3', 'mixer', 'exchanger', 'hrv', 'sensor']) {
+            assert.ok(ids.includes(id), `no ${id}`);
+        }
+        // The circulator of a heating plan drives its circuit
+        assert.equal(defaultRole({ id: 'p', kind: 'bus', icon: 'circpump', x: 0, y: 0 }), 'driver');
+        // A hot water cylinder is still a store, a floor heating still a consumer
+        assert.equal(paletteEntryOf({ id: 'd', kind: 'storage', icon: 'dhwtank', x: 0, y: 0 }, 'heat')?.id, 'dhw');
+        assert.equal(paletteEntryOf({ id: 'f', kind: 'sink', icon: 'floorheating', x: 0, y: 0 }, 'heat')?.id, 'floor');
+    });
+
+    it('ships a heating plan and a ventilation unit made of pairs', () => {
+        for (const id of ['heat-hydraulic', 'ventilation'] as const) {
+            const config = buildPreset(id, key => key);
+            assert.ok(config.edges.length && config.edges.every(edge => edge.pair), `${id}: every circuit is a pair`);
+        }
+        // The share of heat a ventilation unit keeps, from the three temperatures that say so
+        const unit = buildPreset('ventilation', key => key).nodes.find(node => node.id === 'unit')!;
+        const vars = (unit.value as { vars: Record<string, { oid: string }> }).vars;
+        const values = { s: 18.6, o: 2, e: 22 };
+        const bound = { ...unit.value!, vars: { supply: { oid: 's' }, outdoor: { oid: 'o' }, extract: { oid: 'e' } } };
+        assert.deepEqual(Object.keys(vars).sort(), ['extract', 'outdoor', 'supply']);
+        assert.equal(Math.round(resolveSrc(bound, createValueGetter(values))!), 83);
+
+        // Its air is counted in m³/h: a unit at a middle stage moves its dots at the reference speed,
+        // not at the slowest one the heat medium's watts would give it
+        const ventilation = buildPreset('ventilation', key => key);
+        const runtime = computeRuntime(
+            { ...ventilation, edges: ventilation.edges.map(edge => ({ ...edge, value: { oid: 'air' } })) },
+            createValueGetter({ air: 150 }),
+            LIGHT_THEME,
+        );
+        const air = runtime.edges.find(edge => edge.edge.id === 'unit-rooms')!;
+        assert.equal(air.dotDuration, DEFAULT_ANIMATION.refDuration);
     });
 });

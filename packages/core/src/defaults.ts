@@ -6,7 +6,7 @@
  * later version can change how an unset knob behaves for every existing diagram at once.
  */
 import { mediumDefaults, mediumOf, type MediumId } from './media';
-import { unitScale } from './format';
+import { textWidth, unitScale } from './format';
 import type { AnimationSettings, FlowCanvas, FlowConfig, FlowEdge, FlowNode, NodeKind, NodeShape, Rect } from './types';
 
 /** Canvas units. The diagram is scaled into the box the host gives it, so these are not pixels. */
@@ -192,6 +192,57 @@ export function pageLabelSize(config: FlowConfig): number {
 export function nodeLabelSize(node: FlowNode, config: FlowConfig): number {
     const scale = typeof node.labelScale === 'number' && node.labelScale > 0 ? node.labelScale : 1;
     return Math.round(pageLabelSize(config) * scale * 10) / 10;
+}
+
+/**
+ * Roughly where the text of a node lies when it stands beside the body (`textPosition`), so that
+ * fitting the canvas does not cut it off. An estimate: the value is not known here, so it counts as
+ * a short number with a unit, and every extra value as a temperature with its prefix.
+ *
+ * @param node the node
+ * @param config the diagram it belongs to
+ * @returns the box of the text block, or null when the text is in the body as usual
+ */
+export function textBlockRect(node: FlowNode, config: FlowConfig): Rect | null {
+    const position = node.textPosition;
+    if (!position || position === 'inside' || node.kind === 'label' || node.kind === 'image') {
+        return null;
+    }
+    const rect = nodeRect(node);
+    const fontSize = node.fontSize ?? config.defaults?.fontSize ?? DEFAULT_FONT_SIZE;
+    const labelSize = nodeLabelSize(node, config);
+    const extra = Math.max(fontSize * 0.7, labelSize * 0.9);
+    const lines: { text: string; size: number }[] = [
+        ...(node.label ? [{ text: node.label, size: labelSize }] : []),
+        ...(node.display === 'none' ? [] : [{ text: '00,0 kW', size: fontSize }]),
+        ...(node.badges || []).map(badge => ({ text: `${badge.label ?? ''} 00,0 °C`, size: extra })),
+        ...(node.soc ? [{ text: '100 %', size: extra }] : []),
+        ...(node.timestamp ? [{ text: '12 minutes ago', size: extra }] : []),
+        ...(node.energyToday ? [{ text: `${node.energyToday.label ?? ''} 00,0 kWh`, size: extra }] : []),
+    ];
+    if (!lines.length) {
+        return null;
+    }
+    const h = lines.reduce((sum, line) => sum + line.size * 1.25, 0);
+    const w = Math.max(...lines.map(line => textWidth(line.text, line.size, true)));
+    const gap = Math.max(fontSize * 0.45, 6);
+    const cx = rect.x + rect.w / 2;
+    const cy = rect.y + rect.h / 2;
+    // Nothing to stand beside -- no body, no symbol: the renderer puts the block in the middle
+    const icon = node.icon === undefined ? defaultIcon(node.kind, config) : node.icon;
+    if (nodeShape(node) === 'none' && !icon) {
+        return { x: cx - w / 2, y: cy - h / 2, w, h };
+    }
+    switch (position) {
+        case 'above':
+            return { x: cx - w / 2, y: rect.y - gap - h, w, h };
+        case 'below':
+            return { x: cx - w / 2, y: rect.y + rect.h + gap, w, h };
+        case 'left':
+            return { x: rect.x - gap - w, y: cy - h / 2, w, h };
+        default:
+            return { x: rect.x + rect.w + gap, y: cy - h / 2, w, h };
+    }
 }
 
 /**

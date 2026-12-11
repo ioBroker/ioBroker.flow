@@ -24,10 +24,33 @@ export function rawText(value: unknown): string {
 }
 
 /**
+ * The colour of a switched element while it is off. Grey rather than the medium's colour, so a shut
+ * valve is visibly shut; it is written into the document as an ordinary rule the user can change.
+ */
+export const SWITCH_OFF_COLOR = '#64748B';
+
+/**
+ * The words a switch shows instead of a number.
+ *
+ * `true` and `1` are the same thing to a person, and so are `false` and `0`; ioBroker delivers
+ * either, depending on the adapter. The map is keyed by the raw value as text, which is what both
+ * `FlowNode.textMap` and `NodeBadge.textMap` are looked up with.
+ *
+ * @param on the word for true
+ * @param off the word for false
+ * @returns the map
+ */
+export function switchTextMap(on: string, off: string): Record<string, string> {
+    return { true: on, 1: on, false: off, 0: off };
+}
+
+/**
  * Whether a rule applies to a value.
  *
- * Numbers compare as numbers. Anything else -- a status text, `true` -- only compares for equality,
- * as text: "Charging" == "Charging", and `true` == "true".
+ * Numbers compare as numbers, and so do `true` and `false`, as 1 and 0: the rule the designer writes
+ * for a switch says "off at 0", and the state behind a valve is a boolean far more often than not.
+ * Anything else -- a status text -- only compares for equality, as text: "Charging" == "Charging",
+ * and `true` == "true".
  *
  * @param rule the rule
  * @param value the node's value: the number it shows, or the raw state value of a text node
@@ -39,7 +62,13 @@ export function ruleMatches(rule: NodeRule, value: unknown): boolean {
     }
     const target = rule.value;
     const numeric =
-        typeof value === 'number' ? value : typeof value === 'string' && value.trim() !== '' ? Number(value) : NaN;
+        typeof value === 'number'
+            ? value
+            : typeof value === 'boolean'
+              ? Number(value)
+              : typeof value === 'string' && value.trim() !== ''
+                ? Number(value)
+                : NaN;
     const limit =
         typeof target === 'number' ? target : typeof target === 'string' && target.trim() !== '' ? Number(target) : NaN;
 
