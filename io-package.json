@@ -1,8 +1,21 @@
 {
   "common": {
     "name": "flow",
-    "version": "0.3.2",
+    "version": "0.3.3",
     "news": {
+      "0.3.3": {
+        "en": "The device manager widget no longer hands its own copy of React to other widget plugins on the same page: what it shares is the React of the device manager, so a plugin that takes React from the shared modules after it keeps working",
+        "de": "Das Gerätemanager-Widget gibt React nicht mehr an andere Widget-Plugins auf derselben Seite weiter. Es teilt das React des Gerätemanagers, also ein Plugin, das React aus den geteilten Modulen nimmt, wenn es läuft.",
+        "ru": "Виджет диспетчера устройств больше не передает собственную копию React другим плагинам виджетов на той же странице: он разделяет React диспетчера устройств, поэтому плагин, который использует React из общих модулей после того, как он продолжает работать",
+        "pt": "O widget gerenciador de dispositivos não entrega mais sua própria cópia do React para outros plugins na mesma página: o que ele compartilha é o React do gerenciador de dispositivos.",
+        "nl": "De apparaatbeheerwidget geeft niet langer zijn eigen exemplaar van React over aan andere widget-plug-ins op dezelfde pagina: wat hij deelt is de React van de apparaatbeheerder, dus een plug-in die React uit de gedeelde modules haalt nadat deze blijft werken",
+        "fr": "Le widget Device Manager ne transmet plus sa propre copie de React aux autres plugins de la même page : il partage le React du Device Manager, un plugin qui extrait React des modules partagés une fois qu'il fonctionne",
+        "it": "Il widget Device Manager non passa più la sua copia di React ad altri plugin sulla stessa pagina: condivide il React del device manager, quindi un plugin che prende React dai moduli condivisi dopo il suo funzionamento",
+        "es": "El widget del gestor de dispositivos ya no entrega su propia copia de React a otros plugins de la misma página: lo que comparte es el React del gestor de dispositivos, por lo que un plugin que toma React de los módulos compartidos cuando sigue funcionando",
+        "pl": "Widżet menedżera urządzeń nie przekazuje już własnej kopii React innym wtyczkom widżetów na tej samej stronie: udostępnia on React menedżera urządzeń, więc wtyczka, która pobiera React z udostępnionych modułów po tym, jak nadal działa",
+        "uk": "Віджет диспетчера пристроїв більше не передає власну копію React іншим плагінам віджетів на тій же сторінці: те, що він ділиться, - це React диспетчера пристроїв, тому плагін, який бере React із загальних модулів після того, як він продовжує працювати",
+        "zh-cn": "设备管理器控件不再将自己的 React 副本交给同一页面上的其他控件插件：它共享的是设备管理器的 React，因此该插件在共享模块继续工作后从共享模块中获取 React"
+      },
       "0.3.2": {
         "en": "The device manager widget no longer crashes with \"Cannot read properties of null (reading 'useContext')\" when another widget plugin, e.g. Teltonika, is loaded before it",
         "de": "Das Gerätemanager-Widget stürzt nicht mehr mit „Cannot read properties of null (reading 'useContext')“ ab, wenn ein anderes Widget-Plugin, z. B. Teltonika, davor geladen wird",
@@ -80,19 +93,6 @@
         "pl": "Dodano komponent sieciowy `<iob-flow-diagram>` (`common.webcomponents`)\nKomponent WWW przyjmuje kolory swojego hosta dla tekstu, węzłów i linii, jak widżet vis-2 (`@iobroker /web-components` 0.5.0)\nKomponent WWW pokazuje swoją wskazówkę „wybierz diagram”, gdy ustawienie nie nazywa żadnego zapisanego diagramu (np. `12V` zamiast `flow.0.diagrams.12v`), zamiast pozostać pustym",
         "uk": "Додано веб-компонент `<iob-flow-diagram>` (`Common.WebComponents`)\nВеб-компонент приймає кольори свого хоста для тексту, вузлів і рядків, як віджет vis-2 (`@iobroker /web-components` 0.5.0)\nВеб-компонент показує свою підказку «вибрати діаграму», коли налаштування не називає збережену діаграму (наприклад, `12V` замість `flow.0.diagrams.12v`), замість того, щоб залишатися порожніми",
         "zh-cn": "添加了 Web 组件 `<iob-flow-diagram>(`common.webComponents`)\nWeb 组件采用其主机的颜色来表示文本、节点和线条，例如 vis-2 控件 (`@iobroker /web-components` 0.5.0)\n当设置未命名存储的图表（例如 “12V” 而不是 flow.0.diagrams.12v）时，Web 组件会显示 “选择图表” 的提示，而不是保持空白"
-      },
-      "0.1.0": {
-        "en": "Corrections devices widget",
-        "de": "Widget für Korrekturgeräte",
-        "ru": "Виджет исправительных устройств",
-        "pt": "Widget de correções",
-        "nl": "Widget voor correctieapparatuur",
-        "fr": "Widget Corrections Devices",
-        "it": "Widget Correzioni",
-        "es": "Widget de dispositivos correctores",
-        "pl": "Widżet urządzeń korekty",
-        "uk": "Віджет виправлення пристроїв",
-        "zh-cn": "校正设备小工具"
       }
     },
     "titleLang": {

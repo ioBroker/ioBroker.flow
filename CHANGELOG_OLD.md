@@ -1,4 +1,7 @@
 # Older changes
+## 0.2.1 (2026-11-09)
+* (@GermanBluefox) A line that leaves a node through its label no longer makes the label hard to read
+
 ## 0.2.0 (2026-11-06)
 * (@GermanBluefox) Added the web component `<iob-flow-diagram>` (`common.webComponents`)
 * (@GermanBluefox) The web component takes the colors of its host for text, nodes and lines, like the vis-2 widget (`@iobroker/web-components` 0.5.0)
