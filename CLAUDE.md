@@ -432,6 +432,16 @@ up only as a widget that does not appear.
   modules in an ordered hook, which runs before any plain one, so the shim was silently skipped and
   the widget crashed inside the Teltonika set's MUI. `buildEnd` now fails the build if `react`, the
   JSX runtime or `@mui/material` never reached the shim.
+- **What this bundle provides to the share scope is host-aware too.** With `loaded-first`, the
+  fallback of `react` it registers goes to every plugin that loads after it and asks for `react`; a
+  plain fallback is our own React, which renders nothing -- the same trap Teltonika was for us. So
+  the shim also answers the import inside federation's prebuild module of `react` and `react-dom`
+  (`...__prebuild__react__prebuild__.js`) with `host || real package`, the real one resolved past
+  federation (`ef-real:`). Do **not** do it with an `import` in the shared entry instead: that
+  switches the loadShare wrapper into a mode whose named exports always come from that module, and
+  on an adapter's configuration page the widget would ignore the admin's React singleton. `buildEnd`
+  fails if the prebuild modules are no longer asked for. `@mui/material` and the JSX runtime need
+  nothing: the one imports `react` through the shim, the other holds no React.
 - **Never share a package that imports React but cannot be shimmed.** Because the host shares
   nothing, a shared module under `loaded-first` is whichever *other widget plugin* registered it first,
   bound to that plugin's React. `@emotion/react` was shared once: with the NMEA or WitMotion widgets on

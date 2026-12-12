@@ -20,6 +20,19 @@
  * adapter's configuration page, where that global does not exist but the admin *does* register its
  * React as a federation singleton (see `ConfigCustom.js` there).
  *
+ * The same goes for what this bundle **provides**. With `loaded-first`, the fallback copy of `react`
+ * it registers in the share scope is handed to every widget plugin that loads after it and asks the
+ * scope for `react` -- and a plain fallback is this bundle's own React, which renders nothing. So the
+ * fallbacks of `react` and `react-dom` are host-aware as well: on a page of the device manager this
+ * bundle shares the host's instance, anywhere else the real package.
+ *
+ * That is done where federation builds the fallback, not in its configuration. Federation compiles
+ * it from a "prebuild" module per package (`...__prebuild__react__prebuild__.js`) that imports the
+ * package, and this plugin answers that one import with the host-aware module. Everything else stays
+ * as federation decides it: an `import` of our own in the shared entry would have been the obvious
+ * place, but it switches federation into a mode whose named exports always come from that module --
+ * on an adapter's configuration page the widget would then ignore the admin's React singleton.
+ *
  * The export lists are read from the real packages at build time, so nothing has to be kept in sync
  * by hand.
  */
@@ -43,6 +56,19 @@ const JSX_RUNTIMES = ['react/jsx-runtime', 'react/jsx-dev-runtime'];
 const PREFIX = '\0ef-host:';
 
 /**
+ * The fallbacks this bundle provides to the share scope that are host-aware too. The JSX runtime is
+ * not among them: it holds no React and works with any. `@mui/material` needs nothing either -- its
+ * fallback imports `react` like our own code does, through the shim.
+ */
+const PROVIDED = ['react', 'react-dom'];
+
+/** The host-aware module a fallback is built from */
+const FALLBACK_ID = '\0ef-host-fallback:';
+
+/** The real package, imported by a fallback past the federation plugin, which would proxy it to itself */
+const REAL = 'ef-real:';
+
+/**
  * What a production build must have routed through the shim. If one of these was never asked for,
  * another plugin resolved it first and the bundle talks to whichever React the share scope holds --
  * which only shows on a page with a second widget plugin. The build fails instead.
@@ -61,15 +87,17 @@ function exportNames(id: string): string[] {
 }
 
 /**
- * The shim for a package: the host's instance if the page has one, else the federated module.
+ * The shim for a package: the host's instance if the page has one, else the other module.
  *
  * @param id the package
+ * @param otherwise what to use without a host: the federated module for our own imports, the real
+ *     package for a fallback this bundle provides
  * @returns the module source
  */
-function shimSource(id: string): string {
+function shimSource(id: string, otherwise: string = id): string {
     const names = exportNames(id);
     return [
-        `import * as federated from ${JSON.stringify(id)};`,
+        `import * as federated from ${JSON.stringify(otherwise)};`,
         `const host = typeof globalThis !== 'undefined' && globalThis.${GLOBAL} && globalThis.${GLOBAL}[${JSON.stringify(id)}];`,
         `const impl = host || federated;`,
         `export default impl.default !== undefined ? impl.default : impl;`,
@@ -104,6 +132,22 @@ function jsxSource(id: string): string {
 }
 
 /**
+ * The tag federation puts into the id of the module a package's fallback is built from, with the
+ * package name encoded the way its `packageNameEncode()` does.
+ *
+ * @param id the package
+ * @returns e.g. `__prebuild__react_mf_2_dom__prebuild__`
+ */
+function prebuildTag(id: string): string {
+    const encoded = id
+        .replace(/@/g, '_mf_0_')
+        .replace(/\//g, '_mf_1_')
+        .replace(/-/g, '_mf_2_')
+        .replace(/\./g, '_mf_3_');
+    return `__prebuild__${encoded}__prebuild__`;
+}
+
+/**
  * The Vite plugin. It resolves the hosted ids to virtual modules -- except when the shim itself
  * imports them, which is what keeps the federated module reachable as the fallback.
  *
@@ -120,6 +164,8 @@ export function hostShim(): {
     const ids = [...Object.keys(HOSTED), ...JSX_RUNTIMES];
     /** The ids this build has really redirected */
     const shimmed = new Set<string>();
+    /** The fallbacks federation has really asked for */
+    const provided = new Set<string>();
     let building = false;
     return {
         name: 'flow-host-shim',
@@ -137,6 +183,16 @@ export function hostShim(): {
         resolveId: {
             order: 'pre',
             handler(source: string, importer?: string): string | null {
+                // A fallback this bundle provides: the prebuild module of `react` importing `react`
+                if (PROVIDED.includes(source) && importer?.includes(prebuildTag(source))) {
+                    provided.add(source);
+                    return `${FALLBACK_ID}${source}`;
+                }
+                // ...and that fallback's real package, which must not be handed to federation: it
+                // would resolve `react` to the share scope, i.e. to the fallback itself
+                if (source.startsWith(REAL) && importer?.startsWith(FALLBACK_ID)) {
+                    return require.resolve(source.slice(REAL.length)).replaceAll('\\', '/');
+                }
                 // Not from the shim itself -- there the import has to reach the federated module, which
                 // is the fallback -- and not from federation's own modules, whose copy *is* that fallback
                 const internal =
@@ -151,6 +207,10 @@ export function hostShim(): {
             },
         },
         load(id: string): string | null {
+            if (id.startsWith(FALLBACK_ID)) {
+                const source = id.slice(FALLBACK_ID.length);
+                return shimSource(source, `${REAL}${source}`);
+            }
             if (!id.startsWith(PREFIX)) {
                 return null;
             }
@@ -158,11 +218,22 @@ export function hostShim(): {
             return JSX_RUNTIMES.includes(source) ? jsxSource(source) : shimSource(HOSTED[source]);
         },
         buildEnd(error?: Error): void {
+            if (!building || error) {
+                return;
+            }
             const missing = REQUIRED.filter(id => !shimmed.has(id));
-            if (building && !error && missing.length) {
+            if (missing.length) {
                 this.error(
                     `${missing.join(', ')} never reached the host shim: another plugin resolves them first, ` +
                         'and the widget would render with the React of whichever plugin registered it first',
+                );
+            }
+            const unhooked = PROVIDED.filter(id => !provided.has(id));
+            if (unhooked.length) {
+                this.error(
+                    `The fallback of ${unhooked.join(', ')} was not built through a module tagged ` +
+                        `${prebuildTag(unhooked[0])}: federation builds its fallbacks differently now, and the ` +
+                        "share scope would get this bundle's own React, which renders nothing",
                 );
             }
         },

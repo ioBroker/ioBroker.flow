@@ -331,6 +331,9 @@ translated yet" where a copy of the English would claim otherwise. Contributions
     Placeholder for the next version (at the beginning of the line):
     ### **WORK IN PROGRESS**
 -->
+### **WORK IN PROGRESS**
+* (@GermanBluefox) The device manager widget no longer hands its own copy of React to other widget plugins on the same page: what it shares is the React of the device manager, so a plugin that takes React from the shared modules after it keeps working
+
 ### 0.3.2 (2026-12-12)
 * (@GermanBluefox) The device manager widget no longer crashes with "Cannot read properties of null (reading 'useContext')" when another widget plugin, e.g. Teltonika, is loaded before it
 
