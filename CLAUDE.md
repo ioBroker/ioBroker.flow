@@ -428,6 +428,10 @@ up only as a widget that does not appear.
   `@mui/material` through a shim that prefers the host's instance. The federated module stays the
   fallback, because the same bundle's `./Config` is also loaded by an adapter's configuration page,
   where that global does not exist but the admin *does* register its React as a singleton.
+  The shim's `resolveId` **must** be `order: 'pre'`: `@module-federation/vite` 1.25 resolves shared
+  modules in an ordered hook, which runs before any plain one, so the shim was silently skipped and
+  the widget crashed inside the Teltonika set's MUI. `buildEnd` now fails the build if `react`, the
+  JSX runtime or `@mui/material` never reached the shim.
 - **Never share a package that imports React but cannot be shimmed.** Because the host shares
   nothing, a shared module under `loaded-first` is whichever *other widget plugin* registered it first,
   bound to that plugin's React. `@emotion/react` was shared once: with the NMEA or WitMotion widgets on

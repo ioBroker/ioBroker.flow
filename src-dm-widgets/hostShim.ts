@@ -43,6 +43,13 @@ const JSX_RUNTIMES = ['react/jsx-runtime', 'react/jsx-dev-runtime'];
 const PREFIX = '\0ef-host:';
 
 /**
+ * What a production build must have routed through the shim. If one of these was never asked for,
+ * another plugin resolved it first and the bundle talks to whichever React the share scope holds --
+ * which only shows on a page with a second widget plugin. The build fails instead.
+ */
+const REQUIRED = ['react', 'react/jsx-runtime', '@mui/material'];
+
+/**
  * The names a package exports, as its CommonJS build reports them.
  *
  * @param id the package
@@ -105,24 +112,43 @@ function jsxSource(id: string): string {
 export function hostShim(): {
     name: string;
     enforce: 'pre';
-    resolveId: (source: string, importer?: string) => string | null;
+    configResolved: (config: { command: string }) => void;
+    resolveId: { order: 'pre'; handler: (source: string, importer?: string) => string | null };
     load: (id: string) => string | null;
+    buildEnd: (this: { error: (message: string) => never }, error?: Error) => void;
 } {
     const ids = [...Object.keys(HOSTED), ...JSX_RUNTIMES];
+    /** The ids this build has really redirected */
+    const shimmed = new Set<string>();
+    let building = false;
     return {
         name: 'flow-host-shim',
         enforce: 'pre',
-        resolveId(source: string, importer?: string): string | null {
-            // Not from the shim itself -- there the import has to reach the federated module, which
-            // is the fallback -- and not from federation's own modules, whose copy *is* that fallback
-            const internal =
-                importer?.startsWith(PREFIX) ||
-                importer?.includes('virtual:mf:') ||
-                importer?.includes('__mfe_internal__');
-            if (!ids.includes(source) || internal) {
-                return null;
-            }
-            return `${PREFIX}${source}`;
+        configResolved(config: { command: string }): void {
+            building = config.command === 'build';
+        },
+        // `order: 'pre'` is not optional. `@module-federation/vite` declares its resolver of shared
+        // modules with `order: 'pre'` (it did not in 1.23.9, it does in 1.25.3), and a hook with an
+        // order runs before every plain hook, `enforce` or not. Without it, federation took `react`
+        // and `@mui/material` first, this shim was never asked, and the widget got the copy another
+        // plugin had registered -- bound to that plugin's React, so it died with `reading
+        // 'useContext'` inside e.g. the Teltonika set's MUI. Both hooks being `pre`, the plugin order
+        // decides, and this plugin comes first in `vite.config.ts`. `buildEnd` checks it.
+        resolveId: {
+            order: 'pre',
+            handler(source: string, importer?: string): string | null {
+                // Not from the shim itself -- there the import has to reach the federated module, which
+                // is the fallback -- and not from federation's own modules, whose copy *is* that fallback
+                const internal =
+                    importer?.startsWith(PREFIX) ||
+                    importer?.includes('virtual:mf:') ||
+                    importer?.includes('__mfe_internal__');
+                if (!ids.includes(source) || internal) {
+                    return null;
+                }
+                shimmed.add(source);
+                return `${PREFIX}${source}`;
+            },
         },
         load(id: string): string | null {
             if (!id.startsWith(PREFIX)) {
@@ -130,6 +156,15 @@ export function hostShim(): {
             }
             const source = id.slice(PREFIX.length);
             return JSX_RUNTIMES.includes(source) ? jsxSource(source) : shimSource(HOSTED[source]);
+        },
+        buildEnd(error?: Error): void {
+            const missing = REQUIRED.filter(id => !shimmed.has(id));
+            if (building && !error && missing.length) {
+                this.error(
+                    `${missing.join(', ')} never reached the host shim: another plugin resolves them first, ` +
+                        'and the widget would render with the React of whichever plugin registered it first',
+                );
+            }
         },
     };
 }
