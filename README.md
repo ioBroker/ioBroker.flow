@@ -331,6 +331,9 @@ translated yet" where a copy of the English would claim otherwise. Contributions
     Placeholder for the next version (at the beginning of the line):
     ### **WORK IN PROGRESS**
 -->
+### **WORK IN PROGRESS**
+* (@GermanBluefox) The device manager widget no longer crashes with "Cannot read properties of null (reading 'useContext')" when another widget plugin, e.g. Teltonika, is loaded before it
+
 ### 0.3.1 (2026-12-11)
 * (@GermanBluefox) The changes of 0.3.0, which never reached npm: a test failed on the build server because it depended on the language of the machine running it
 
