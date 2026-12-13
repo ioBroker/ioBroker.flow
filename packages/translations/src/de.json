@@ -547,5 +547,8 @@
     "text_position_right": "Rechts daneben",
     "marker_none": "Keins",
     "marker_line": "Strich (Legende)",
-    "marker_dot": "Punkt"
+    "marker_dot": "Punkt",
+    "usage_diagram": "Diagramm „%s“",
+    "usage_node": "Knoten „%s“",
+    "usage_line": "Linie „%s“"
 }

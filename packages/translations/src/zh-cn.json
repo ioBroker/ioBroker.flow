@@ -366,5 +366,8 @@
     "wc_diagram_help": "图在管理界面的“流”选项卡中绘制并保存。",
     "wc_help": "电、水、燃气或热的动画流图。显示在管理界面“流”选项卡中绘制的图。",
     "wc_hide_labels": "不显示标签",
-    "wc_full_view": "点击时放大打开"
+    "wc_full_view": "点击时放大打开",
+    "usage_diagram": "图表“%s”",
+    "usage_node": "节点“%s”",
+    "usage_line": "连线“%s”"
 }

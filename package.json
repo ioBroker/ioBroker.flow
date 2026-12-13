@@ -55,6 +55,7 @@
   },
   "files": [
     "admin/",
+    "lib/",
     "widgets/",
     "io-package.json",
     "LICENSE"
@@ -79,6 +80,7 @@
     "update-packages": "npx -y npm-check-updates --upgrade",
     "npm": "npm i",
     "build-admin": "tsx tasks.ts --admin",
+    "build-collector": "tsx tasks.ts --collector",
     "dev": "cd src-preview && npm start"
   },
   "bugs": {

@@ -78,6 +78,7 @@ import {
     type EditorContext,
 } from '@flow/editor';
 import { I18N_PREFIX } from '@flow/i18n';
+import { clearDiagramLink, onDiagramLink, readDiagramLink } from './diagramLink';
 
 export interface DiagramManagerProps {
     socket: AdminConnection;
@@ -208,6 +209,26 @@ export function DiagramManager(props: DiagramManagerProps): React.JSX.Element {
             setDirty(false);
         });
     };
+
+    /**
+     * A link from admin, e.g. from the tab "Usage" of a state: `#tab-flow/<diagram id>` opens that diagram,
+     * when the tab opens or while it is open. It goes through `requestSelect`, so unsaved changes are asked
+     * about; the ref keeps the listener on the current one.
+     */
+    const requestSelectRef = React.useRef(requestSelect);
+    React.useEffect(() => {
+        requestSelectRef.current = requestSelect;
+    });
+    React.useEffect(() => {
+        const open = (id: string | null): void => {
+            if (id) {
+                clearDiagramLink();
+                requestSelectRef.current(id);
+            }
+        };
+        open(readDiagramLink());
+        return onDiagramLink(open);
+    }, []);
 
     const onSave = (config: FlowConfig): void => {
         if (!effectiveSelected) {

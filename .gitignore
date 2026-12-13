@@ -4,6 +4,7 @@ node_modules/
 tmp/
 build/
 widgets/
+lib/
 admin/dm-widgets/
 admin/webcomponents/
 src-widgets/build/

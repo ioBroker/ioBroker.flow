@@ -366,5 +366,8 @@
     "wc_diagram_help": "Diagrammen worden getekend en opgeslagen in het tabblad 'Stroom' van admin.",
     "wc_help": "Geanimeerd stroomdiagram voor energie, water, gas of warmte. Toont een diagram dat in het tabblad 'Stroom' van admin is getekend.",
     "wc_hide_labels": "Zonder labels",
-    "wc_full_view": "Bij klikken groot openen"
+    "wc_full_view": "Bij klikken groot openen",
+    "usage_diagram": "Diagram \"%s\"",
+    "usage_node": "Knooppunt \"%s\"",
+    "usage_line": "Lijn \"%s\""
 }

@@ -10,6 +10,8 @@
  *   designer from.
  * - `src-webcomponents/` -> `admin/webcomponents/flow-diagram.js`, declared as `common.webComponents`.
  *   One ES module for every host of `@iobroker/web-components` (vis-2, devices, Aura, admin).
+ * - `src-collector/stateUsages.ts` -> `lib/stateUsages.mjs`, declared as `common.stateUsagesCollector`. The
+ *   js-controller runs it in Node.js to tell admin where the stored diagrams use states.
  *
  * Executed with `tsx` (see the scripts in package.json), so this file is type checked by the root
  * tsconfig like the rest of the sources.
@@ -46,6 +48,11 @@ const WC_MANIFEST = `${WC_DEST}flow-diagram.json`;
  */
 const TAB_HTML = 'admin/tab.html';
 const TAB_ASSETS = 'admin/tab-assets/';
+
+/** Where the stored diagrams use states; must match `common.stateUsagesCollector` */
+const COLLECTOR_SRC = 'src-collector/stateUsages.ts';
+const COLLECTOR_DEST = 'lib/';
+const COLLECTOR_FILE = `${COLLECTOR_DEST}stateUsages.mjs`;
 
 /**
  * Remove one bundle's build and its published copy.
@@ -136,6 +143,34 @@ async function copyAdmin(): Promise<void> {
     copyFileSync(`${__dirname}/${ADMIN_SRC}build/index.html`, `${__dirname}/${TAB_HTML}`);
 }
 
+/**
+ * Bundle the collector of `common.stateUsagesCollector` into one ES module for Node.js.
+ *
+ * It takes the functions of the core that read a diagram (no React, no MUI), so that what admin is told
+ * cannot differ from what the diagram subscribes to. `node:` modules stay imports, everything else is in
+ * the file: the js-controller starts it from the installed package, where only `files` of package.json is.
+ */
+async function buildCollector(): Promise<void> {
+    deleteFoldersRecursive(`${__dirname}/${COLLECTOR_DEST}`);
+    // Imported, not required: this file runs as CommonJS, and vite 8 loaded with `require` fails in its
+    // manifest plugin ("Cannot read properties of undefined (reading 'type')")
+    const { build: viteBuild } = await import('vite');
+    await viteBuild({
+        configFile: false,
+        root: __dirname,
+        logLevel: 'warn',
+        build: {
+            // for Node.js: its modules stay imports
+            ssr: true,
+            outDir: COLLECTOR_DEST,
+            emptyOutDir: true,
+            target: 'node18',
+            minify: false,
+            lib: { entry: COLLECTOR_SRC, formats: ['es'], fileName: () => 'stateUsages.mjs' },
+        },
+    });
+}
+
 function fail(what: string, error: unknown): never {
     const message = error instanceof Error ? error.message : typeof error === 'string' ? error : JSON.stringify(error);
     console.error(`Cannot ${what}: ${message}`);
@@ -177,6 +212,10 @@ async function main(): Promise<void> {
         await copyAdmin();
         return;
     }
+    if (argv.includes('--collector')) {
+        await buildCollector();
+        return;
+    }
 
     clean();
     await previews();
@@ -188,9 +227,17 @@ async function main(): Promise<void> {
     copyWc();
     await compile(ADMIN_SRC);
     await copyAdmin();
+    await buildCollector();
 
     // A missing bundle would only show up when somebody installs the adapter, so check it here
-    for (const file of [`${VIS_DEST}customWidgets.js`, `${DM_DEST}customDevices.js`, WC_FILE, WC_MANIFEST, TAB_HTML]) {
+    for (const file of [
+        `${VIS_DEST}customWidgets.js`,
+        `${DM_DEST}customDevices.js`,
+        WC_FILE,
+        WC_MANIFEST,
+        TAB_HTML,
+        COLLECTOR_FILE,
+    ]) {
         if (!existsSync(`${__dirname}/${file}`)) {
             fail('build', new Error(`${file} was not produced`));
         }

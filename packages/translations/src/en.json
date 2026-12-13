@@ -547,5 +547,8 @@
     "text_position_right": "Right of it",
     "marker_none": "None",
     "marker_line": "Line (legend)",
-    "marker_dot": "Dot"
+    "marker_dot": "Dot",
+    "usage_diagram": "Diagram \"%s\"",
+    "usage_node": "Node \"%s\"",
+    "usage_line": "Line \"%s\""
 }

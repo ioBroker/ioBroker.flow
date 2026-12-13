@@ -366,5 +366,8 @@
     "wc_diagram_help": "Diagramy rysuje się i zapisuje w zakładce „Przepływ” w adminie.",
     "wc_help": "Animowany diagram przepływu energii, wody, gazu lub ciepła. Pokazuje diagram narysowany w zakładce „Przepływ” w adminie.",
     "wc_hide_labels": "Bez etykiet",
-    "wc_full_view": "Otwórz w powiększeniu po kliknięciu"
+    "wc_full_view": "Otwórz w powiększeniu po kliknięciu",
+    "usage_diagram": "Diagram „%s”",
+    "usage_node": "Węzeł „%s”",
+    "usage_line": "Linia „%s”"
 }

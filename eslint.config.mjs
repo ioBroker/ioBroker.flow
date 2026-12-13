@@ -62,6 +62,7 @@ export default [
         ignores: [
             'admin/**/*',
             'widgets/**/*',
+            'lib/**/*',
             'node_modules/**/*',
             '**/node_modules/**/*',
             '**/build/**/*',

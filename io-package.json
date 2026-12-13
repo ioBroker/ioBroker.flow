@@ -149,6 +149,7 @@
       "tab": "html"
     },
     "onlyWWW": true,
+    "stateUsagesCollector": "lib/stateUsages.mjs",
     "type": "visualization-widgets",
     "connectionType": "local",
     "dataSource": "push",

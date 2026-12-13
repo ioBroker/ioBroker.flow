@@ -366,5 +366,8 @@
     "wc_diagram_help": "I diagrammi si disegnano e si salvano nella scheda «Flusso» dell'admin.",
     "wc_help": "Diagramma di flusso animato per energia, acqua, gas o calore. Mostra un diagramma disegnato nella scheda «Flusso» dell'admin.",
     "wc_hide_labels": "Senza etichette",
-    "wc_full_view": "Aprire in grande con un clic"
+    "wc_full_view": "Aprire in grande con un clic",
+    "usage_diagram": "Diagramma \"%s\"",
+    "usage_node": "Nodo \"%s\"",
+    "usage_line": "Linea \"%s\""
 }

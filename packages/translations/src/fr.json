@@ -366,5 +366,8 @@
     "wc_diagram_help": "Les diagrammes se dessinent et s'enregistrent dans l'onglet « Flux » de l'admin.",
     "wc_help": "Diagramme de flux animé pour l'énergie, l'eau, le gaz ou la chaleur. Affiche un diagramme dessiné dans l'onglet « Flux » de l'admin.",
     "wc_hide_labels": "Sans libellés",
-    "wc_full_view": "Ouvrir en grand au clic"
+    "wc_full_view": "Ouvrir en grand au clic",
+    "usage_diagram": "Diagramme « %s »",
+    "usage_node": "Nœud « %s »",
+    "usage_line": "Ligne « %s »"
 }

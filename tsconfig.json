@@ -24,6 +24,6 @@
             "@flow/i18n": ["./packages/translations/src/index.ts"]
         }
     },
-    "include": ["packages/*/src/**/*", "tasks.ts", "tools/**/*", "test/**/*", "*.mjs"],
+    "include": ["packages/*/src/**/*", "src-collector/**/*", "tasks.ts", "tools/**/*", "test/**/*", "*.mjs"],
     "exclude": ["node_modules", "**/node_modules", "**/build", "widgets", "tmp"]
 }
