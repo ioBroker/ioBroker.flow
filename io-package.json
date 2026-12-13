@@ -1,8 +1,21 @@
 {
   "common": {
     "name": "flow",
-    "version": "0.3.3",
+    "version": "0.3.4",
     "news": {
+      "0.3.4": {
+        "en": "Added `common.stateUsagesCollector`: the js-controller lists the states the diagrams use",
+        "de": "`Common.StateUsagesCollector` hinzugefügt: JS-Controller listet die Diagramme auf",
+        "ru": "Добавлен `common.stateUsagesCollector`: js-контроллер перечисляет состояния, используемые в диаграммах",
+        "pt": "Adicionado `common.stateUsageCollector`: o js-controller lista os estados usados",
+        "nl": "`Common.StateUsagesCollector` toegevoegd: de js-controller geeft een overzicht van de staten die de diagrammen gebruiken",
+        "fr": "« COMMON.StateUsagesCollector » a été ajouté : le contrôleur JS liste les états des diagrammes",
+        "it": "Aggiunto `common.stateUsagesCollector`: js-controller elenca gli stati usati dai diagrammi",
+        "es": "Se añadió `Common.StateUsagesCollector`: el controlador js muestra los estados que usan los diagramas",
+        "pl": "Dodano `common.StateUsagesCollector`: kontroler js wyświetla listę stanów, których używają diagramy",
+        "uk": "Додано `common.StateUsagesCollector`: js-контролер перераховує стани, які використовують діаграми",
+        "zh-cn": "添加了 `common.StateUsagesCollector`：js-controller 列出了图表使用的状态"
+      },
       "0.3.3": {
         "en": "The device manager widget no longer hands its own copy of React to other widget plugins on the same page: what it shares is the React of the device manager, so a plugin that takes React from the shared modules after it keeps working",
         "de": "Das Gerätemanager-Widget gibt React nicht mehr an andere Widget-Plugins auf derselben Seite weiter. Es teilt das React des Gerätemanagers, also ein Plugin, das React aus den geteilten Modulen nimmt, wenn es läuft.",
@@ -80,19 +93,6 @@
         "pl": "Linia, która opuszcza węzeł przez etykietę, nie sprawia, że etykieta jest trudna do odczytania",
         "uk": "Рядок, який залишає вузол через мітку, більше не ускладнює читання мітки",
         "zh-cn": "通过其标签离开节点的线条不再使标签难以读取"
-      },
-      "0.2.0": {
-        "en": "Added the web component `<iob-flow-diagram>` (`common.webComponents`)\nThe web component takes the colors of its host for text, nodes and lines, like the vis-2 widget (`@iobroker/web-components` 0.5.0)\nThe web component shows its hint \"choose a diagram\" when the setting names no stored diagram (e.g. `12V` instead of `flow.0.diagrams.12v`), instead of staying empty",
-        "de": "Webkomponente hinzugefügt <iob-flow-diagram>(`common.WebComponents`)\nDie Webkomponente nimmt die Farben ihres Hosts für Text, Knoten und Linien an, wie das Vis-2-Widget (`@iobroker /web-components` 0.5.0)\nDie Webkomponente zeigt den Hinweis „Diagramm wählen“, wenn sie kein gespeichertes Diagramm benennt (z. B. `12V` statt `flow.0.diagrams.12v`), statt leer zu bleiben",
-        "ru": "Добавлен веб-компонент `` <iob-flow-diagram>(`Common.webcomponents`)\nВеб-компонент принимает цвета текста, узлов и линий, как и виджет vis-2 (`@iobroker /web-components` 0.5.0)\nВеб-компонент показывает подсказку «выберите диаграмму», когда параметр не указывает ни одну сохраненную диаграмму (например, `12V` вместо `flow.0.diagrams.12v`), вместо того чтобы оставаться пустым",
-        "pt": "Adicionado o componente web `<iob-flow-diagram>` (`common.webComponents`)\nO componente web usa as cores do host para texto, nós e linhas, como o widget vis-2 (`@iobroker /web-components` 0.5.0)\nO componente web mostra a dica “escolha um diagrama” quando a configuração não contém nenhum diagrama (ex: `12V` em vez de `flow.0.diagrams.12v`).",
-        "nl": "De webcomponent `` <iob-flow-diagram>(`Common.WebComponents`) toegevoegd\nDe webcomponent gebruikt de kleuren van de host voor tekst, knooppunten en lijnen, zoals de vis-2-widget (`@iobroker /web-components` 0.5.0)\nDe webcomponent geeft de hint „kies een diagram” weer wanneer de instelling geen opgeslagen diagram noemt (bijvoorbeeld `12V` in plaats van `flow.0.diagrams.12v`), in plaats van leeg te blijven",
-        "fr": "Ajout du composant Web `` <iob-flow-diagram>(`common.WebComponents`)\nLe composant Web prend les couleurs de son hôte pour le texte, les nœuds et les lignes, comme le widget vis-2 (`@iobroker /web-components` 0.5.0)\nLe composant Web indique « Choisissez un diagramme » lorsque le paramètre ne nomme aucun diagramme enregistré (par exemple « 12V » au lieu de « flow.0.diagrams.12v ») au lieu de rester vide",
-        "it": "Aggiunto il componente web <iob-flow-diagram>(`common.WebComponents`)\nIl componente web usa i colori del suo host per testo, nodi e linee, come il widget vis-2 (`@iobroker /web-components` 0.5.0)\nIl componente web indica «scegli un diagramma» quando l'impostazione non nomina un diagramma salvato (ad es. `12V` anziché `flow.0.diagrams.12v`)",
-        "es": "Añadió el componente web `<iob-flow-diagram>(`Common.WebComponents`)\nEl componente web toma los colores de su host para texto, nodos y líneas, como el widget vis-2 (`@iobroker /web-components` 0.5.0)\nEl componente web muestra su sugerencia «elija un diagrama» cuando la configuración no nombra ningún diagrama almacenado (por ejemplo, `12V` en lugar de `flow.0.diagrams.12v`), en lugar de permanecer vacío",
-        "pl": "Dodano komponent sieciowy `<iob-flow-diagram>` (`common.webcomponents`)\nKomponent WWW przyjmuje kolory swojego hosta dla tekstu, węzłów i linii, jak widżet vis-2 (`@iobroker /web-components` 0.5.0)\nKomponent WWW pokazuje swoją wskazówkę „wybierz diagram”, gdy ustawienie nie nazywa żadnego zapisanego diagramu (np. `12V` zamiast `flow.0.diagrams.12v`), zamiast pozostać pustym",
-        "uk": "Додано веб-компонент `<iob-flow-diagram>` (`Common.WebComponents`)\nВеб-компонент приймає кольори свого хоста для тексту, вузлів і рядків, як віджет vis-2 (`@iobroker /web-components` 0.5.0)\nВеб-компонент показує свою підказку «вибрати діаграму», коли налаштування не називає збережену діаграму (наприклад, `12V` замість `flow.0.diagrams.12v`), замість того, щоб залишатися порожніми",
-        "zh-cn": "添加了 Web 组件 `<iob-flow-diagram>(`common.webComponents`)\nWeb 组件采用其主机的颜色来表示文本、节点和线条，例如 vis-2 控件 (`@iobroker /web-components` 0.5.0)\n当设置未命名存储的图表（例如 “12V” 而不是 flow.0.diagrams.12v）时，Web 组件会显示 “选择图表” 的提示，而不是保持空白"
       }
     },
     "titleLang": {

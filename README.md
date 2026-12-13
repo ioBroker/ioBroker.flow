@@ -331,7 +331,7 @@ translated yet" where a copy of the English would claim otherwise. Contributions
     Placeholder for the next version (at the beginning of the line):
     ### **WORK IN PROGRESS**
 -->
-### **WORK IN PROGRESS**
+### 0.3.4 (2026-12-13)
 * (@GermanBluefox) Added `common.stateUsagesCollector`: the js-controller lists the states the diagrams use
 
 ### 0.3.3 (2026-12-12)
@@ -346,11 +346,6 @@ translated yet" where a copy of the English would claim otherwise. Contributions
 ### 0.3.0 (2026-12-11)
 * (@GermanBluefox) Heating plans: a connection of a heat diagram is a pair of pipes, supply and return, with their own colours and dots running both ways; hot water tanks and buffers are drawn in temperature layers; values and extra values can stand beside an element; captions can be a legend entry or a status tag and have several lines; new symbols (heat pump outdoor unit, hot water tank, coil, heat exchanger, ventilation with heat recovery, thermometer, column radiator, floor heating, three-way and mixing valve, circulation pump) and two new templates, a heating plan and a ventilation unit
 * (@GermanBluefox) A rule "= 0" also matches a switch that reports `false`, so a pump that is off turns grey
-
-### 0.2.2 (2026-12-05)
-* (@GermanBluefox) Added the short form of the web component manifests (tag, name, icon, size) to `common.webComponents`, so that hosts like Aura can list the components before the adapter is installed; the build writes it with `iob-web-components sync-io-package`
-* (@GermanBluefox) A house without a state of its own counts the consumers connected behind it as part of its consumption and shows at least their sum, instead of the 0 W left over once every consumer has a meter (e.g. the house in the middle of an assistant's diagram); the designer says under an empty source what the node shows instead
-* (@GermanBluefox) Updated the packages
 
 ## License
 
