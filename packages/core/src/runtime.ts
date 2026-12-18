@@ -511,11 +511,12 @@ export function computeRuntime(
         const rawEdge = edgeOids.length === 1 && options.raw ? options.raw(edgeOids[0]) : undefined;
         const edgeWord = rawEdge === undefined || rawEdge === null ? undefined : edge.textMap?.[rawText(rawEdge)];
         // The label always shows the amount, never the sign -- the direction is already visible
-        // in which way the dots move, and "-2.4 kW" next to an arrow pointing left reads wrong
+        // in which way the dots move, and "-2.4 kW" next to an arrow pointing left reads wrong. A line
+        // that asks for the sign gets it; `split` has it already, the reverse state counts negative
         const valueText =
             edgeWord !== undefined
                 ? { text: edgeWord, number: edgeWord, unit: '' }
-                : formatValue(value === null ? null : magnitude / scale.factor, {
+                : formatValue(value === null ? null : (edge.signedValue ? value : magnitude) / scale.factor, {
                       ...format,
                       locale: theme.locale,
                   });

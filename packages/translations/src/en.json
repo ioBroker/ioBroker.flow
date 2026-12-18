@@ -238,6 +238,7 @@
     "insp_shape": "Shape",
     "insp_shortcuts_hint": "Drag a frame over the canvas or %s/Shift+click to select several nodes. Arrow keys move them, Shift+arrow keys resize them. %s+C copies, %s+V pastes, Del deletes.",
     "insp_show_value": "Show the value on the line",
+    "insp_signed_value": "Value with sign",
     "insp_soc": "State of charge",
     "insp_soc_gas": "Level",
     "insp_soc_source": "State of charge in %",

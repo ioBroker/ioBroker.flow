@@ -74,7 +74,8 @@ that move faster the more power there is.
   value of a state, `{{ ts }}` when it was last written ("5 minutes ago"), `{{ unit }}` its unit, and
   `{{ 0_userdata.0.x.val }}` any other state. It may compute as well: `{{ val * 10 }}`.
 - **Values on the lines, your way.** Next to the line, or in a rounded chip sitting on it — one
-  setting for the whole diagram.
+  setting for the whole diagram. The amount is shown without a sign, as the dots already show the
+  direction; a line can show the sign instead ("Value with sign").
 - **Icons for what is actually in a house.** Over fifty drawn ones: photovoltaics, wind, water
   power, battery and heat store, grid, meter, wallbox and car, heat pump, radiator, electric heater,
   air conditioner, ventilation, fan, water pump, water heater, washing machine, dishwasher, tumble
@@ -331,6 +332,9 @@ translated yet" where a copy of the English would claim otherwise. Contributions
     Placeholder for the next version (at the beginning of the line):
     ### **WORK IN PROGRESS**
 -->
+### **WORK IN PROGRESS**
+* (GermanBluefox) Added the option to show the value on a line with its sign (#26)
+
 ### 0.3.4 (2026-12-13)
 * (@GermanBluefox) Added `common.stateUsagesCollector`: the js-controller lists the states the diagrams use
 

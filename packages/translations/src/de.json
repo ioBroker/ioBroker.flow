@@ -238,6 +238,7 @@
     "insp_shape": "Form",
     "insp_shortcuts_hint": "Rahmen über die Fläche ziehen oder %s/Umschalt+Klick wählt mehrere Knoten aus. Pfeiltasten verschieben, Umschalt+Pfeiltasten ändern die Größe. %s+C kopiert, %s+V fügt ein, Entf löscht.",
     "insp_show_value": "Wert an der Linie anzeigen",
+    "insp_signed_value": "Wert mit Vorzeichen",
     "insp_soc": "Ladezustand",
     "insp_soc_gas": "Füllstand",
     "insp_soc_source": "Ladezustand in %",

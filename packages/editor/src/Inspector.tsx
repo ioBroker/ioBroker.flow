@@ -975,6 +975,13 @@ function EdgePanel(props: InspectorProps & { edge: FlowEdge }): React.JSX.Elemen
                     value={edge.showValue}
                     onChange={showValue => patch({ showValue })}
                 />
+                {edge.showValue ? (
+                    <CheckRow
+                        label={context.t('insp_signed_value')}
+                        value={edge.signedValue}
+                        onChange={signedValue => patch({ signedValue })}
+                    />
+                ) : null}
                 <CheckRow
                     label={context.t('insp_hide_when_idle')}
                     value={edge.hideWhenIdle}
