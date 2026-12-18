@@ -199,6 +199,7 @@ export function collectOids(config: FlowConfig | undefined): string[] {
     for (const edge of config.edges || []) {
         walkSrc(edge.value, id => ids.add(id));
         walkSrc(edge.reverse, id => ids.add(id));
+        walkSrc(edge.visibleIf, id => ids.add(id));
     }
 
     return [...ids];

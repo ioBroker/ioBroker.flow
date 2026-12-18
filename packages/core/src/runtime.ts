@@ -547,6 +547,9 @@ export function computeRuntime(
                   },
               ]
             : null;
+        // A state can switch the line off -- a mobile charger that is not there. Unknown hides
+        // nothing, so a state that has not arrived yet does not make the line blink out
+        const shownByState = edge.visibleIf ? resolveSrc(edge.visibleIf, get) : null;
 
         edges.push({
             edge,
@@ -565,7 +568,7 @@ export function computeRuntime(
             pipes,
             // Filled in below: whether an edge is drawn depends on whether its nodes are, and that
             // depends on values this pass does not have yet
-            visible: !(edge.hideWhenIdle && !active),
+            visible: !(edge.hideWhenIdle && !active) && shownByState !== 0,
         });
     }
 

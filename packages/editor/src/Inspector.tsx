@@ -980,6 +980,25 @@ function EdgePanel(props: InspectorProps & { edge: FlowEdge }): React.JSX.Elemen
                     value={edge.hideWhenIdle}
                     onChange={hideWhenIdle => patch({ hideWhenIdle })}
                 />
+                {/* A state without an id is no condition: the field is dropped instead of kept empty */}
+                <SourceField
+                    label={context.t('insp_visible_if')}
+                    value={edge.visibleIf}
+                    onChange={visibleIf =>
+                        patch({
+                            visibleIf: visibleIf && !(isSrcState(visibleIf) && !visibleIf.oid) ? visibleIf : undefined,
+                        })
+                    }
+                    context={context}
+                    clearable
+                />
+                <Typography
+                    variant="caption"
+                    color="text.secondary"
+                    sx={{ display: 'block', mb: 1 }}
+                >
+                    {context.t('insp_visible_if_hint')}
+                </Typography>
             </Section>
 
             <Section title={context.t('insp_appearance')}>

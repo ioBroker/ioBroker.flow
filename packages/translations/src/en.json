@@ -271,6 +271,8 @@
     "insp_unit_from_state": "from the state",
     "insp_unit_hint": "W is scaled to kW / MW automatically.",
     "insp_value": "Value",
+    "insp_visible_if": "Show only while state is true",
+    "insp_visible_if_hint": "The line disappears while this state is false or 0, e.g. for a mobile charger. Empty: always shown.",
     "insp_width": "Width",
     "json_apply": "Apply",
     "json_bundle_empty": "This is a set of diagrams, but none of them could be read.",

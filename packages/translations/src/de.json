@@ -271,6 +271,8 @@
     "insp_unit_from_state": "vom Datenpunkt",
     "insp_unit_hint": "W wird automatisch zu kW / MW skaliert.",
     "insp_value": "Wert",
+    "insp_visible_if": "Nur anzeigen, wenn Datenpunkt wahr ist",
+    "insp_visible_if_hint": "Die Linie verschwindet, solange dieser Datenpunkt false oder 0 ist, z. B. für ein mobiles Ladegerät. Leer: immer sichtbar.",
     "insp_width": "Breite",
     "json_apply": "Übernehmen",
     "json_bundle_empty": "Das ist eine Diagramm-Sammlung, aber keines der Diagramme ist lesbar.",
