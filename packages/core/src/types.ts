@@ -398,6 +398,11 @@ export interface FlowEdge extends ValueFormat {
     /** Print the value next to the line */
     showValue?: boolean;
     /**
+     * Print the value next to the line with its sign instead of its absolute amount. In `split` mode
+     * the reverse flow counts as negative.
+     */
+    signedValue?: boolean;
+    /**
      * Words for the raw state value instead of the amount, exactly as `FlowNode.textMap`: a line
      * whose state is a switch reads "on" rather than "1.00 l/min". Only the label changes -- the
      * number still decides the direction, the threshold and how fast the dots run.

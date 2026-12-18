@@ -2566,6 +2566,37 @@ describe('rules, status texts and stale values', () => {
         assert.equal(other.edges[0].valueText.text.replace(/\u00a0/g, ' '), '7.00 l/min');
     });
 
+    it('prints the sign on a line only when it asks for it', () => {
+        const config = (edge: Partial<FlowConfig['edges'][number]>): FlowConfig => ({
+            v: 1,
+            canvas: { w: 400, h: 200 },
+            defaults: { unit: 'W' },
+            nodes: [
+                { id: 'a', kind: 'grid', x: 80, y: 100 },
+                { id: 'b', kind: 'sink', x: 320, y: 100 },
+            ],
+            edges: [{ id: 'e', from: 'a', to: 'b', value: { oid: 'e' }, showValue: true, ...edge }],
+        });
+        const theme = { ...LIGHT_THEME, locale: 'en-US' };
+        const text = (edge: Partial<FlowConfig['edges'][number]>, values: Record<string, number>): string => {
+            const line = computeRuntime(config(edge), createValueGetter(values), theme).edges[0];
+            return line.valueText.text.replace(/\u00a0/g, ' ');
+        };
+
+        // The default stays the amount
+        assert.equal(text({}, { e: -1500 }), '1.50 kW');
+        assert.equal(text({ signedValue: true }, { e: -1500 }), '-1.50 kW');
+        // Rounding noise below zero is still no "-0"
+        assert.equal(text({ signedValue: true }, { e: -0.2 }), '0 W');
+
+        // In `split` the reverse state is the negative side, and only the label changes
+        const split = { mode: 'split' as const, reverse: { oid: 'r' }, signedValue: true };
+        assert.equal(text(split, { e: 0, r: 1500 }), '-1.50 kW');
+        const runtime = computeRuntime(config(split), createValueGetter({ e: 0, r: 1500 }), theme);
+        assert.equal(runtime.edges[0].direction, -1);
+        assert.equal(runtime.edges[0].magnitude, 1500);
+    });
+
     it('dims a value that was not updated for too long', () => {
         const now = Date.UTC(2026, 8, 22, 12, 0, 0);
         const config: FlowConfig = { ...one({}), defaults: { staleAfter: 10 } };
