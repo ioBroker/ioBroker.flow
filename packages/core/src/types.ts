@@ -395,6 +395,11 @@ export interface FlowEdge extends ValueFormat {
     threshold?: number;
     /** Do not draw the line at all while it is idle */
     hideWhenIdle?: boolean;
+    /**
+     * Draw the line only while this source is not 0 -- `true` or any non-zero number. An unknown
+     * value (null) does not hide it, so a state that has not been loaded yet keeps the line.
+     */
+    visibleIf?: Src;
     /** Print the value next to the line */
     showValue?: boolean;
     /**

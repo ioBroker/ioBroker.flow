@@ -75,6 +75,8 @@ that move faster the more power there is.
   `{{ 0_userdata.0.x.val }}` any other state. It may compute as well: `{{ val * 10 }}`.
 - **Values on the lines, your way.** Next to the line, or in a rounded chip sitting on it — one
   setting for the whole diagram.
+- **Lines that come and go.** A connection can be shown only while a state is true, e.g. a mobile
+  charger that is not always plugged in; false or 0 hides it.
 - **Icons for what is actually in a house.** Over fifty drawn ones: photovoltaics, wind, water
   power, battery and heat store, grid, meter, wallbox and car, heat pump, radiator, electric heater,
   air conditioner, ventilation, fan, water pump, water heater, washing machine, dishwasher, tumble
@@ -331,6 +333,9 @@ translated yet" where a copy of the English would claim otherwise. Contributions
     Placeholder for the next version (at the beginning of the line):
     ### **WORK IN PROGRESS**
 -->
+### **WORK IN PROGRESS**
+* (@GermanBluefox) A connection can be hidden by a state, e.g. for a mobile charger (#27)
+
 ### 0.3.4 (2026-12-13)
 * (@GermanBluefox) Added `common.stateUsagesCollector`: the js-controller lists the states the diagrams use
 

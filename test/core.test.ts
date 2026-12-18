@@ -471,6 +471,20 @@ describe('runtime', () => {
         assert.equal(on.edges[0].visible, true);
     });
 
+    it('hides an edge while the state it is shown by is false or zero, but not while it is unknown', () => {
+        const config = twoNodes({ visibleIf: { oid: 'plugged' } });
+        const visible = (plugged: unknown): boolean =>
+            computeRuntime(config, createValueGetter({ p: 1000, plugged }), theme).edges[0].visible;
+
+        assert.equal(visible(true), true);
+        assert.equal(visible(1), true);
+        assert.equal(visible(false), false);
+        assert.equal(visible(0), false);
+        // A state that has not arrived yet must not make the line blink out
+        assert.equal(visible(null), true);
+        assert.ok(collectOids(config).includes('plugged'), 'the state is subscribed');
+    });
+
     it('skips an edge whose endpoint was deleted instead of throwing', () => {
         const config = twoNodes();
         config.edges.push({ id: 'dangling', from: 'grid', to: 'ghost', value: { oid: 'p' } });
